@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Category, PaymentMethod, Transaction, TransactionType, PaymentMethodType } from '@/types/database';
+import { parsePaymentNotificationText } from '@/lib/parsePaymentText';
 import {
   X,
   Check,
@@ -18,6 +19,9 @@ import {
   ArrowLeftRight,
   Landmark,
   ShieldCheck,
+  MessageSquareText,
+  ClipboardPaste,
+  Sparkles,
 } from 'lucide-react';
 
 interface TransactionFormModalProps {
@@ -31,11 +35,14 @@ interface TransactionFormModalProps {
 
 /**
  * 가계부 거래내역 등록 및 수정 모달 컴포넌트
- * 
+ *
  * 1. 라벨 정리: '1단계', '2단계' 제거하고 '지출 대분류', '소분류', '결제수단 구분', '상세 결제수단'으로 표기
- * 2. '카드대금 납부' 탭 추가: 
+ * 2. '카드대금 납부' 탭 추가:
  *    - 이중 지출 집계 방지를 위해 통계에서 자동 제외
  *    - 출금 계좌의 잔액은 정확하게 차감
+ * 3. [신규] 카카오톡 · 문자 결제 내역 복사-붙여넣기 자동 입력 기능:
+ *    - 붙여넣기 또는 클립보드 버튼 1회 클릭으로 날짜, 금액, 카드, 사용처 자동 입력
+ *    - 3단계 스마트 카테고리 매칭(과거 거래 DB 학습 -> 키워드 추론 -> 모호 시 직접 선택 유도)
  */
 export default function TransactionFormModal({
   isOpen,
@@ -65,6 +72,14 @@ export default function TransactionFormModal({
   const [description, setDescription] = useState<string>('');
   const [memo, setMemo] = useState<string>('');
   const [excludeFromStats, setExcludeFromStats] = useState<boolean>(false);
+
+  // 카톡/문자 자동 입력 상태
+  const [rawNotificationText, setRawNotificationText] = useState<string>('');
+  const [parseFeedback, setParseFeedback] = useState<{
+    tone: 'success' | 'info' | 'warning';
+    message: string;
+  } | null>(null);
+  const [isParsingText, setIsParsingText] = useState<boolean>(false);
 
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -129,6 +144,8 @@ export default function TransactionFormModal({
       setMemo('');
       setExcludeFromStats(false);
     }
+    setRawNotificationText('');
+    setParseFeedback(null);
     setError(null);
   }, [editingTransaction, isOpen, categories, paymentMethods]);
 
@@ -153,22 +170,152 @@ export default function TransactionFormModal({
     return Array.from(new Set(majors));
   }, [categories, type]);
 
-  // 소분류 목록 추출
+  // 선택된 대분류에 속하는 소분류 목록
   const availableSubCategories = useMemo(() => {
-    if (type === 'TRANSFER' || type === 'CARD_PAYMENT' || !selectedMajor) return [];
-    return categories.filter(
-      (c) => c.type === type && c.major_name === selectedMajor
-    );
+    if (!selectedMajor || (type !== 'EXPENSE' && type !== 'INCOME')) return [];
+    return categories.filter((c) => c.type === type && c.major_name === selectedMajor);
   }, [categories, type, selectedMajor]);
 
+  // 대분류 변경 핸들러
   const handleMajorChange = (major: string) => {
     setSelectedMajor(major);
-    setCategoryId('');
+    const subs = categories.filter((c) => c.type === type && c.major_name === major);
+    if (subs.length > 0) {
+      setCategoryId(subs[0].id);
+    } else {
+      setCategoryId('');
+    }
   };
 
+  // 지출 결제수단 구분 변경 핸들러
   const handleExpensePaymentTypeChange = (pType: PaymentMethodType | '') => {
     setSelectedExpensePaymentType(pType);
     setPaymentMethodId('');
+  };
+
+  /**
+   * 카카오톡 / 문자 결제 내역 자동 해독 및 폼 채우기
+   * (3단계 스마트 카테고리 매칭: 과거 거래 DB 기록 -> 키워드 추론 -> 모호 시 직접 선택 안내)
+   */
+  const applyParsedNotificationText = async (textToParse: string) => {
+    if (!textToParse.trim()) return;
+    setIsParsingText(true);
+    setParseFeedback(null);
+
+    try {
+      const parsed = parsePaymentNotificationText(textToParse, paymentMethods, categories);
+
+      // 1) 기본 항목(유형, 날짜, 금액, 사용처, 결제수단) 즉시 반영
+      setType(parsed.type);
+      if (parsed.transactionDate) setTransactionDate(parsed.transactionDate);
+      if (parsed.amount) setAmount(parsed.amount);
+      if (parsed.description) setDescription(parsed.description);
+
+      if (parsed.matchedPaymentMethodId) {
+        if (parsed.type === 'EXPENSE' && parsed.matchedPaymentType) {
+          setSelectedExpensePaymentType(parsed.matchedPaymentType);
+        }
+        setPaymentMethodId(parsed.matchedPaymentMethodId);
+      }
+
+      // 2) 3단계 스마트 카테고리 결정
+      let finalMajor = '';
+      let finalCategoryId = '';
+      let matchMode: 'HISTORY' | 'KEYWORD' | 'NONE' = 'NONE';
+
+      // [1단계] 과거 거래 기록에서 동일한 사용처(description)가 있었는지 조회 (가장 정확!)
+      if (parsed.description) {
+        const { data: pastRows } = await supabase
+          .from('transactions')
+          .select('category_id')
+          .eq('type', parsed.type)
+          .ilike('description', `%${parsed.description}%`)
+          .not('category_id', 'is', null)
+          .order('transaction_date', { ascending: false })
+          .limit(1);
+
+        if (pastRows && pastRows.length > 0 && pastRows[0].category_id) {
+          const pastCat = categories.find(
+            (c) => c.id === pastRows[0].category_id && c.type === parsed.type
+          );
+          if (pastCat) {
+            finalMajor = pastCat.major_name;
+            finalCategoryId = pastCat.id;
+            matchMode = 'HISTORY';
+          }
+        }
+      }
+
+      // [2단계] 과거 기록이 없으면 키워드 사전 추천 결과 적용
+      if (matchMode === 'NONE' && parsed.suggestedCategoryId) {
+        finalMajor = parsed.suggestedMajor;
+        finalCategoryId = parsed.suggestedCategoryId;
+        matchMode = 'KEYWORD';
+      }
+
+      // [3단계] 카테고리 상태 반영 및 사용자 피드백 표시
+      setSelectedMajor(finalMajor);
+      setCategoryId(finalCategoryId);
+
+      if (!parsed.amount && !parsed.description) {
+        setParseFeedback({
+          tone: 'warning',
+          message: '결제 금액이나 사용처를 찾지 못했습니다. 카톡이나 문자 알림 전체 내용을 붙여넣어 주세요.',
+        });
+      } else if (matchMode === 'HISTORY') {
+        setParseFeedback({
+          tone: 'success',
+          message: '내역을 완벽히 인식했고, 과거 기록을 바탕으로 카테고리까지 자동 채웠습니다!',
+        });
+      } else if (matchMode === 'KEYWORD') {
+        setParseFeedback({
+          tone: 'success',
+          message: '내역을 인식했고, 가맹점 키워드로 추천 카테고리를 자동으로 선택했습니다!',
+        });
+      } else {
+        setParseFeedback({
+          tone: 'info',
+          message: '날짜·금액·결제수단·사용처가 입력되었습니다! 애매한 항목이므로 [카테고리]만 직접 선택해 주세요.',
+        });
+      }
+    } catch {
+      setParseFeedback({
+        tone: 'warning',
+        message: '내용을 해독하는 중 오류가 발생했습니다. 직접 입력해 주세요.',
+      });
+    } finally {
+      setIsParsingText(false);
+    }
+  };
+
+  /**
+   * 클립보드에서 바로 읽어와 자동 입력하는 원클릭 버튼 핸들러
+   */
+  const handlePasteFromClipboard = async () => {
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.readText) {
+        setParseFeedback({
+          tone: 'warning',
+          message: '이 브라우저에서는 자동 읽기 권한이 제한되어 있습니다. 아래 입력칸을 길게 눌러 직접 붙여넣기 해 주세요.',
+        });
+        return;
+      }
+      const clipText = await navigator.clipboard.readText();
+      if (!clipText || !clipText.trim()) {
+        setParseFeedback({
+          tone: 'warning',
+          message: '클립보드에 복사된 내용이 없습니다. 먼저 카톡 메시지를 복사해 주세요.',
+        });
+        return;
+      }
+      setRawNotificationText(clipText);
+      await applyParsedNotificationText(clipText);
+    } catch {
+      setParseFeedback({
+        tone: 'warning',
+        message: '클립보드 접근이 거부되었습니다. 아래 입력칸에 직접 붙여넣기(Ctrl+V 또는 길게 누르기) 해 주세요.',
+      });
+    }
   };
 
   if (!isOpen) return null;
@@ -350,6 +497,71 @@ export default function TransactionFormModal({
             </div>
           )}
 
+          {/* [신규 기능] 카톡 / 문자 결제 내역 복사-붙여넣기 자동 입력 박스 (신규 등록 시에만 표시) */}
+          {!editingTransaction && (
+            <div className="p-3.5 bg-indigo-50/60 border border-indigo-200 rounded-2xl space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-800">
+                  <MessageSquareText className="w-4 h-4 text-indigo-600" />
+                  <span>카톡 / 문자 결제 내역 자동 입력</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handlePasteFromClipboard}
+                  disabled={isParsingText}
+                  className="flex items-center gap-1 px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold rounded-lg shadow-xs transition cursor-pointer disabled:opacity-50"
+                >
+                  <ClipboardPaste className="w-3.5 h-3.5" />
+                  <span>{isParsingText ? '분석 중...' : '클립보드에서 바로 가져오기'}</span>
+                </button>
+              </div>
+
+              <textarea
+                rows={2}
+                value={rawNotificationText}
+                onChange={(e) => setRawNotificationText(e.target.value)}
+                onPaste={(e) => {
+                  const pasted = e.clipboardData.getData('text');
+                  if (pasted) {
+                    setTimeout(() => applyParsedNotificationText(pasted), 30);
+                  }
+                }}
+                placeholder="카톡이나 문자에서 복사한 결제 알림 내용을 여기에 붙여넣으세요 (붙여넣기 즉시 자동 완성!)"
+                className="w-full px-3 py-2 bg-white border border-indigo-200 rounded-xl text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+              />
+
+              {rawNotificationText.trim() && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => applyParsedNotificationText(rawNotificationText)}
+                    disabled={isParsingText}
+                    className="flex items-center gap-1 text-[11px] font-bold text-indigo-700 hover:text-indigo-900 cursor-pointer"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span>입력한 내용 다시 분석하기</span>
+                  </button>
+                </div>
+              )}
+
+              {parseFeedback && (
+                <div
+                  className={`p-2.5 rounded-xl text-[11px] font-semibold flex items-start gap-1.5 border ${
+                    parseFeedback.tone === 'success'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                      : parseFeedback.tone === 'info'
+                      ? 'bg-blue-50 border-blue-200 text-blue-700'
+                      : 'bg-amber-50 border-amber-200 text-amber-800'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>{parseFeedback.message}</span>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* 1. 4개 유형 선택 탭 (지출 / 수입 / 이체 / 카드대금 납부) */}
           <div className="grid grid-cols-4 gap-1.5 p-1 bg-slate-100 rounded-xl text-xs sm:text-sm font-semibold">
             <button
@@ -465,7 +677,7 @@ export default function TransactionFormModal({
             </div>
           </div>
 
-          {/* 3. [지출 / 수입] 카테고리 선택 (단계 표시 없이 바로 대분류 / 소분류로 명시) */}
+          {/* 3. [지출 / 수입] 카테고리 선택 */}
           {(type === 'EXPENSE' || type === 'INCOME') && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -513,7 +725,7 @@ export default function TransactionFormModal({
 
           {/* 4. [결제수단 선택 영역] */}
 
-          {/* 4-1. [지출]: 단계 표시 없이 결제수단구분 -> 상세결제수단 */}
+          {/* 4-1. [지출]: 결제수단구분 -> 상세결제수단 */}
           {type === 'EXPENSE' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3.5 bg-red-50/40 border border-red-100 rounded-xl">
               <div>
@@ -631,7 +843,7 @@ export default function TransactionFormModal({
             </div>
           )}
 
-          {/* 4-4. [카드대금 납부]: 출금 통장 -> 대상 카드 (중복 지출 방지) */}
+          {/* 4-4. [카드대금 납부]: 출금 통장 -> 대상 카드 */}
           {type === 'CARD_PAYMENT' && (
             <div className="space-y-3 p-4 bg-indigo-50/60 border border-indigo-100 rounded-xl">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -674,7 +886,6 @@ export default function TransactionFormModal({
                 </div>
               </div>
 
-              {/* 중복 지출 방지 안내문 */}
               <div className="flex items-start gap-2 p-2.5 bg-white/80 border border-indigo-100 rounded-lg text-xs text-indigo-800">
                 <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
                 <span>
@@ -728,7 +939,7 @@ export default function TransactionFormModal({
             />
           </div>
 
-          {/* 7. 통계 제외 여부 (지출, 수입에서만 노출 / 이체와 카드결제는 자동 제외) */}
+          {/* 7. 통계 제외 여부 */}
           {(type === 'EXPENSE' || type === 'INCOME') && (
             <div className="flex items-center gap-2 pt-1">
               <input
