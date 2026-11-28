@@ -13,6 +13,8 @@ import {
   Download,
   ArrowDownLeft,
   ArrowUpRight,
+  FileDown,
+  Calendar,
 } from 'lucide-react';
 
 interface ExcelImportProps {
@@ -24,9 +26,9 @@ interface ExcelImportProps {
 /**
  * 네이버 가계부(지출 & 수입) 완벽 호환 엑셀(XLSX/CSV) 가져오기 & 내보내기 컴포넌트
  *
- * [주요 해결 사항]
- * 1. 네이버 수입 엑셀 판별 강화: 상단 시트 제목("수입 현황"), 파일명, '입금통장' 컬럼 유무를 지능적으로 분석하여 수입(INCOME)으로 정확히 판별
- * 2. 입금 자산 잔액 자동 동기화: 엑셀로 수입/지출을 가져올 때 해당 계좌(하나저축은행 등)의 잔액(balance)을 실시간으로 자동 증가/차감 반영
+ * [주요 기능]
+ * 1. 가져오기(Import): 네이버 가계부(지출/수입) 및 표준 엑셀/CSV 일괄 등록 + 자산 잔액 자동 동기화
+ * 2. 내보내기(Export): 원하는 기간(전체 또는 특정 월)의 가계부 거래 내역을 표준 엑셀(.xlsx) 파일로 다운로드
  */
 export default function ExcelImportModal({
   categories,
@@ -35,11 +37,19 @@ export default function ExcelImportModal({
 }: ExcelImportProps) {
   const supabase = createClient();
 
+  // 가져오기(Import) 상태
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [previewData, setPreviewData] = useState<any[]>([]);
+
+  // 내보내기(Export) 상태
+  const [exportScope, setExportScope] = useState<'ALL' | 'MONTH'>('MONTH');
+  const [exportMonth, setExportMonth] = useState<string>(() => new Date().toISOString().slice(0, 7));
+  const [exportLoading, setExportLoading] = useState<boolean>(false);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   /**
    * 네이버 가계부(수입/지출) 및 표준 엑셀 시트 2차원 배열을 정제된 거래 데이터 객체 배열로 변환하는 정밀 파서
@@ -51,7 +61,12 @@ export default function ExcelImportModal({
     let isSheetIncomeTitle = false;
     for (let i = 0; i < Math.min(rawRows.length, 5); i++) {
       const rowStr = (rawRows[i] || []).map((cell) => String(cell || '').trim()).join(' ');
-      if (rowStr.includes('수입 현황') || rowStr.includes('수입현황') || rowStr.includes('수입 내역') || rowStr.includes('수입내역')) {
+      if (
+        rowStr.includes('수입 현황') ||
+        rowStr.includes('수입현황') ||
+        rowStr.includes('수입 내역') ||
+        rowStr.includes('수입내역')
+      ) {
         isSheetIncomeTitle = true;
         break;
       }
@@ -213,17 +228,18 @@ export default function ExcelImportModal({
 
       // (A) 수입(INCOME) 데이터인 경우
       if (isIncome) {
-        amount = incomeVal > 0 ? incomeVal : (genericAmountVal > 0 ? genericAmountVal : cashVal);
+        amount = incomeVal > 0 ? incomeVal : genericAmountVal > 0 ? genericAmountVal : cashVal;
 
         // 네이버 가계부 수입 엑셀의 입금 자산 매핑
-        const bankName = String(
-          rowObj['입금통장'] ||
-          rowObj['입금계좌'] ||
-          rowObj['결제수단'] ||
-          rowObj['자산'] ||
-          rowObj['출금통장'] ||
-          '주거래 은행'
-        ).trim() || '주거래 은행';
+        const bankName =
+          String(
+            rowObj['입금통장'] ||
+              rowObj['입금계좌'] ||
+              rowObj['결제수단'] ||
+              rowObj['자산'] ||
+              rowObj['출금통장'] ||
+              '주거래 은행'
+          ).trim() || '주거래 은행';
 
         paymentName = bankName;
         // 은행, 통장, 저축, 금고 등이 포함되면 계좌(BANK)로 지정
@@ -282,12 +298,12 @@ export default function ExcelImportModal({
       // 5) 사용처 / 입금처 및 메모
       const description = String(
         rowObj['입금처'] ||
-        rowObj['수입처'] ||
-        rowObj['사용처'] ||
-        rowObj['가맹점'] ||
-        rowObj['내용'] ||
-        rowObj['내역'] ||
-        (isIncome ? '수입' : '지출')
+          rowObj['수입처'] ||
+          rowObj['사용처'] ||
+          rowObj['가맹점'] ||
+          rowObj['내용'] ||
+          rowObj['내역'] ||
+          (isIncome ? '수입' : '지출')
       ).trim();
       const memo = String(rowObj['사용내역'] || rowObj['메모'] || rowObj['비고'] || '').trim();
 
@@ -477,7 +493,6 @@ export default function ExcelImportModal({
           setStatusMessage('거래 내역 데이터를 가계부에 등록하는 중...');
 
           // 2. 거래내역 일괄 삽입 구성 및 계좌별 잔액 변동 계산
-          // balanceDeltas: 결제수단 ID별 최종 증감액 (수입은 +, 계좌/현금 지출은 -)
           const balanceDeltas = new Map<string, number>();
 
           const transactionsToInsert = parsedItems.map((item) => {
@@ -487,13 +502,12 @@ export default function ExcelImportModal({
             // 계좌 잔액 증감 계산
             if (pmId) {
               const pmInfo = paymentInfoMap.get(item.paymentName);
-              // 순수 자산(은행 계좌, 현금)에 대해서만 잔액 반영 (신용카드는 잔액 차감 없음)
               if (pmInfo && (pmInfo.type === 'BANK' || pmInfo.type === 'CASH')) {
                 const currentDelta = balanceDeltas.get(pmId) || 0;
                 if (item.isIncome) {
-                  balanceDeltas.set(pmId, currentDelta + item.amount); // 수입: 잔액 증가(+)
+                  balanceDeltas.set(pmId, currentDelta + item.amount);
                 } else {
-                  balanceDeltas.set(pmId, currentDelta - item.amount); // 지출: 잔액 차감(-)
+                  balanceDeltas.set(pmId, currentDelta - item.amount);
                 }
               }
             }
@@ -523,7 +537,6 @@ export default function ExcelImportModal({
           setStatusMessage('자산 계좌 잔액을 동기화하는 중...');
           for (const [pmId, delta] of balanceDeltas.entries()) {
             if (delta === 0) continue;
-            // 현재 DB의 최신 잔액 조회 후 안전하게 업데이트
             const { data: currentPmData } = await supabase
               .from('payment_methods')
               .select('balance')
@@ -570,6 +583,123 @@ export default function ExcelImportModal({
   };
 
   /**
+   * [신규] 가계부 데이터를 엑셀(.xlsx)로 내보내기(Export) 핸들러
+   */
+  const handleExportExcel = async () => {
+    setExportLoading(true);
+    setExportMessage(null);
+    setExportError(null);
+
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        throw new Error('로그인이 필요합니다.');
+      }
+
+      // 1. 내보낼 거래내역 조회 쿼리 구성
+      let query = supabase
+        .from('transactions')
+        .select(`
+          *,
+          category:categories(*)
+        `)
+        .eq('user_id', user.id)
+        .order('transaction_date', { ascending: false })
+        .order('created_at', { ascending: false });
+
+      if (exportScope === 'MONTH' && exportMonth) {
+        const [year, month] = exportMonth.split('-').map(Number);
+        const startDate = `${exportMonth}-01`;
+        const nextMonthDate = new Date(year, month, 1);
+        const endDate = nextMonthDate.toISOString().split('T')[0];
+
+        query = query.gte('transaction_date', startDate).lt('transaction_date', endDate);
+      }
+
+      const { data: txList, error: fetchErr } = await query;
+      if (fetchErr) throw fetchErr;
+
+      if (!txList || txList.length === 0) {
+        setExportError(
+          exportScope === 'MONTH'
+            ? `${exportMonth}월에 내보낼 가계부 내역이 없습니다.`
+            : '내보낼 가계부 내역이 없습니다.'
+        );
+        return;
+      }
+
+      // 2. 결제수단 ID -> 이름 매핑 맵 생성
+      const pmNameMap = new Map<string, string>();
+      paymentMethods.forEach((pm) => {
+        pmNameMap.set(pm.id, pm.name);
+      });
+
+      // 거래 유형 한글 라벨 변환 맵
+      const typeLabelMap: { [key: string]: string } = {
+        INCOME: '수입',
+        EXPENSE: '지출',
+        TRANSFER: '이체',
+        CARD_PAYMENT: '카드대금납부',
+      };
+
+      // 3. 표준 양식과 100% 호환되는 엑셀 행 데이터 구성
+      const exportRows = txList.map((tx: any) => ({
+        날짜: tx.transaction_date,
+        수입지출구분: typeLabelMap[tx.type] || tx.type,
+        대분류: tx.category?.major_name || (tx.type === 'TRANSFER' ? '이체' : tx.type === 'CARD_PAYMENT' ? '카드결제' : '기타'),
+        소분류: tx.category?.sub_name || '기타',
+        결제수단: tx.payment_method_id ? pmNameMap.get(tx.payment_method_id) || '' : '',
+        입금계좌: tx.to_payment_method_id ? pmNameMap.get(tx.to_payment_method_id) || '' : '',
+        사용처: tx.description || '',
+        금액: Number(tx.amount || 0),
+        메모: tx.memo || '',
+      }));
+
+      // 4. 워크시트 생성 및 컬럼 너비 자동 조정
+      const ws = XLSX.utils.json_to_sheet(exportRows);
+      ws['!cols'] = [
+        { wch: 12 }, // 날짜
+        { wch: 12 }, // 수입지출구분
+        { wch: 14 }, // 대분류
+        { wch: 14 }, // 소분류
+        { wch: 18 }, // 결제수단
+        { wch: 18 }, // 입금계좌
+        { wch: 24 }, // 사용처
+        { wch: 14 }, // 금액
+        { wch: 28 }, // 메모
+      ];
+
+      const wb = XLSX.utils.book_new();
+      const sheetName = exportScope === 'MONTH' ? `${exportMonth}_내역` : '전체_가계부_내역';
+      XLSX.utils.book_append_sheet(wb, ws, sheetName);
+
+      // 5. 파일 다운로드 실행
+      const todayStr = new Date().toISOString().split('T')[0];
+      const fileName =
+        exportScope === 'MONTH'
+          ? `스마트가계부_${exportMonth}.xlsx`
+          : `스마트가계부_전체내역_${todayStr}.xlsx`;
+
+      XLSX.writeFile(wb, fileName);
+
+      setExportMessage(
+        `총 ${exportRows.length}건의 가계부 데이터를 '${fileName}' 파일로 성공적으로 내보냈습니다!`
+      );
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setExportError(`엑셀 내보내기 실패: ${err.message}`);
+      } else {
+        setExportError('엑셀 내보내기 중 오류가 발생했습니다.');
+      }
+    } finally {
+      setExportLoading(false);
+    }
+  };
+
+  /**
    * 가계부 샘플 엑셀 양식 다운로드
    */
   const handleDownloadSample = () => {
@@ -604,6 +734,99 @@ export default function ExcelImportModal({
 
   return (
     <div className="space-y-6">
+      {/* =================================================================== */}
+      {/* 1. 가계부 데이터 엑셀 내보내기(Export) 카드                          */}
+      {/* =================================================================== */}
+      <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+          <div>
+            <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+              <FileDown className="w-6 h-6 text-blue-600" />
+              가계부 데이터 엑셀로 내보내기 (Export)
+            </h2>
+            <p className="text-sm text-slate-500 mt-1">
+              기록된 가계부 거래 내역을 엑셀(.xlsx) 파일로 다운로드하여 백업하거나 PC에서 편집할 수 있습니다.
+            </p>
+          </div>
+        </div>
+
+        {/* 내보내기 성공/에러 알림 */}
+        {exportMessage && (
+          <div className="mb-5 p-4 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl flex items-center gap-3 text-sm">
+            <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
+            <div className="font-semibold">{exportMessage}</div>
+          </div>
+        )}
+
+        {exportError && (
+          <div className="mb-5 p-4 bg-red-50 border border-red-200 text-red-700 rounded-xl flex items-center gap-3 text-sm">
+            <AlertCircle className="w-5 h-5 flex-shrink-0" />
+            <div className="font-semibold">{exportError}</div>
+          </div>
+        )}
+
+        {/* 기간 선택 및 다운로드 실행 바 */}
+        <div className="p-4 sm:p-5 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            {/* 범위 선택 버튼 */}
+            <div className="flex items-center gap-1.5 bg-slate-200/70 p-1 rounded-xl self-start">
+              <button
+                type="button"
+                onClick={() => setExportScope('MONTH')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  exportScope === 'MONTH'
+                    ? 'bg-white text-blue-600 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                특정 월 선택
+              </button>
+              <button
+                type="button"
+                onClick={() => setExportScope('ALL')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  exportScope === 'ALL'
+                    ? 'bg-white text-blue-600 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                전체 기간
+              </button>
+            </div>
+
+            {/* 특정 월 선택기 */}
+            {exportScope === 'MONTH' && (
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-slate-400" />
+                <input
+                  type="month"
+                  value={exportMonth}
+                  onChange={(e) => setExportMonth(e.target.value)}
+                  className="px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            disabled={exportLoading}
+            className="flex items-center justify-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl shadow-md shadow-blue-200 transition disabled:opacity-50 cursor-pointer shrink-0"
+          >
+            {exportLoading ? (
+              <RefreshCw className="w-4 h-4 animate-spin" />
+            ) : (
+              <Download className="w-4 h-4" />
+            )}
+            <span>{exportLoading ? '엑셀 생성 중...' : '엑셀(.xlsx) 다운로드'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* =================================================================== */}
+      {/* 2. 네이버 가계부 / 엑셀 데이터 가져오기(Import) 카드                  */}
+      {/* =================================================================== */}
       <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>

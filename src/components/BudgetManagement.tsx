@@ -165,10 +165,10 @@ export default function BudgetManagement({
   const [yearlyTransactions, setYearlyTransactions] = useState<Transaction[]>([]);
   const [loadingReview, setLoadingReview] = useState<boolean>(false);
 
-  // 고유 지출 대분류 목록
+  // 고유 지출 대분류 목록 (지출 관리 전용이므로 '주수입', '부수입' 등 수입 관련 분류는 제외)
   const expenseMajors = useMemo(() => {
     const list = categories
-      .filter((c) => c.type === 'EXPENSE')
+      .filter((c) => c.type === 'EXPENSE' && !c.major_name.includes('수입'))
       .map((c) => c.major_name);
     return Array.from(new Set(list));
   }, [categories]);
