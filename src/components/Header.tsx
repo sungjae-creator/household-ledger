@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -12,6 +13,8 @@ import {
   Landmark,
   Calculator,
   Sparkles,
+  Moon,
+  Sun,
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -22,10 +25,41 @@ interface HeaderProps {
 
 /**
  * 전역 네비게이션 헤더 및 모바일 하단 탭 바 컴포넌트
+ * - PC 화면 상단 우측에 라이트/다크 모드 전환 버튼 제공 (hidden md:flex)
+ * - 모바일 화면에서는 다크 모드 버튼을 숨기고 항상 라이트 모드 유지
  */
 export default function Header({ userEmail, activeTab, setActiveTab }: HeaderProps) {
   const router = useRouter();
   const supabase = createClient();
+
+  // 다크 모드 상태 (기본값: false = 라이트 모드)
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(false);
+
+  // 초기 마운트 시 저장된 테마 상태 동기화
+  useEffect(() => {
+    try {
+      const savedTheme = localStorage.getItem('ledger_theme');
+      const isDark = savedTheme === 'dark';
+      setIsDarkMode(isDark);
+      document.documentElement.classList.toggle('dark', isDark);
+    } catch {
+      setIsDarkMode(false);
+    }
+  }, []);
+
+  /**
+   * 다크 모드 / 라이트 모드 전환 핸들러 (PC 전용)
+   */
+  const handleToggleTheme = () => {
+    const nextIsDark = !isDarkMode;
+    setIsDarkMode(nextIsDark);
+    try {
+      localStorage.setItem('ledger_theme', nextIsDark ? 'dark' : 'light');
+      document.documentElement.classList.toggle('dark', nextIsDark);
+    } catch {
+      // 로컬 스토리지 접근 불가 환경 무시
+    }
+  };
 
   const handleLogout = async () => {
     if (confirm('로그아웃 하시겠습니까?')) {
@@ -92,14 +126,34 @@ export default function Header({ userEmail, activeTab, setActiveTab }: HeaderPro
               })}
             </nav>
 
-            {/* 우측 프로필 & 로그아웃 */}
-            <div className="flex items-center gap-2 sm:gap-3">
+            {/* 우측 프로필, 다크모드 전환 버튼(PC 전용) & 로그아웃 */}
+            <div className="flex items-center gap-2 sm:gap-2.5">
               {userEmail && (
                 <div className="hidden lg:flex items-center gap-2 text-xs text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200">
                   <User className="w-3.5 h-3.5 text-slate-400" />
                   <span className="font-medium truncate max-w-[130px]">{userEmail}</span>
                 </div>
               )}
+
+              {/* PC 전용 다크 모드 / 라이트 모드 전환 버튼 (모바일에서는 숨김) */}
+              <button
+                onClick={handleToggleTheme}
+                title={isDarkMode ? '라이트 모드로 전환' : '다크 모드로 전환'}
+                className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition cursor-pointer text-xs font-semibold"
+              >
+                {isDarkMode ? (
+                  <>
+                    <Sun className="w-4 h-4 text-amber-400" />
+                    <span>라이트</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="w-4 h-4 text-indigo-600" />
+                    <span>다크</span>
+                  </>
+                )}
+              </button>
+
               <button
                 onClick={handleLogout}
                 title="로그아웃"
