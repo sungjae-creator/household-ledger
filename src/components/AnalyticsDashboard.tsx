@@ -610,28 +610,58 @@ export default function AnalyticsDashboard({
                       </div>
                     )}
 
-                    {/* 대분류 상세 지출 내역 목록 (스크롤 없이 전체 항목 표시) */}
+                    {/* 대분류 상세 지출 내역 목록 (스크롤 없이 전체 항목 표시 + 우측 지출 분석 연동 버튼) */}
                     <div className="mt-4 space-y-1.5">
-                      {categoryMajorData.map((item, idx) => (
-                        <div
-                          key={item.name}
-                          className="flex items-center justify-between text-xs py-1.5 border-b border-slate-50 last:border-none"
-                        >
-                          <div className="flex items-center gap-2">
-                            <span
-                              className="w-2.5 h-2.5 rounded-full shrink-0"
-                              style={{ backgroundColor: COLORS[idx % COLORS.length] }}
-                            />
-                            <span className="font-semibold text-slate-700">{item.name}</span>
+                      {categoryMajorData.map((item, idx) => {
+                        const isSelected =
+                          analysisTab === 'CATEGORY' && selectedMajorCategory === item.name;
+                        return (
+                          <div
+                            key={item.name}
+                            className={`flex items-center justify-between gap-2 text-xs py-1.5 px-2 rounded-lg border transition-colors ${
+                              isSelected
+                                ? 'bg-blue-50/80 border-blue-200'
+                                : 'border-transparent border-b-slate-50 hover:bg-slate-50/70'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{ backgroundColor: COLORS[idx % COLORS.length] }}
+                              />
+                              <span
+                                className={`font-semibold truncate ${
+                                  isSelected ? 'text-blue-700 font-bold' : 'text-slate-700'
+                                }`}
+                              >
+                                {item.name}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                              <span className="text-slate-400 font-mono whitespace-nowrap">
+                                {item.percentage}%
+                              </span>
+                              <span className="font-bold text-slate-800 whitespace-nowrap">
+                                {item.value.toLocaleString()}원
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedMajorCategory(item.name);
+                                  setAnalysisTab('CATEGORY');
+                                }}
+                                className={`px-2 py-1 rounded-md text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
+                                  isSelected
+                                    ? 'bg-blue-600 text-white shadow-2xs'
+                                    : 'bg-slate-100 hover:bg-blue-100 text-slate-600 hover:text-blue-700'
+                                }`}
+                              >
+                                {isSelected ? '선택됨' : '분석'}
+                              </button>
+                            </div>
                           </div>
-                          <div className="flex items-center gap-3">
-                            <span className="text-slate-400 font-mono">{item.percentage}%</span>
-                            <span className="font-bold text-slate-800">
-                              {item.value.toLocaleString()}원
-                            </span>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -673,22 +703,21 @@ export default function AnalyticsDashboard({
                       </div>
                     </div>
 
-                    {/* [탭 1: 분류별 지출] 대분류 드롭다운 + 소분류 지출 막대 그래프 */}
+                    {/* [탭 1: 분류별 지출] 좌측 지출 현황과 연동된 선택 대분류 표시 + 소분류 지출 막대 그래프 */}
                     {analysisTab === 'CATEGORY' && (
                       <div>
-                        <div className="flex items-center justify-between mb-3 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/70">
-                          <span className="text-xs font-semibold text-slate-600">대분류 선택:</span>
-                          <select
-                            value={selectedMajorCategory}
-                            onChange={(e) => setSelectedMajorCategory(e.target.value)}
-                            className="text-xs font-bold bg-white text-slate-800 border border-slate-300 rounded-lg px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-2xs"
-                          >
-                            {categoryMajorData.map((major) => (
-                              <option key={major.name} value={major.name}>
-                                {major.name} ({Number(major.value).toLocaleString()}원)
-                              </option>
-                            ))}
-                          </select>
+                        <div className="flex items-center justify-between gap-2 mb-3 bg-blue-50/70 px-3.5 py-2 rounded-xl border border-blue-100">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-[11px] font-bold text-blue-600 bg-white px-2 py-0.5 rounded-md border border-blue-200 shrink-0">
+                              선택 대분류
+                            </span>
+                            <span className="text-xs sm:text-sm font-extrabold text-slate-800 truncate">
+                              {selectedMajorCategory || '선택된 분류 없음'}
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-slate-500 whitespace-nowrap shrink-0">
+                            지출 현황에서 항목 선택
+                          </span>
                         </div>
 
                         {subCategoryOfSelectedMajor.length === 0 ? (
