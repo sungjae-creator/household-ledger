@@ -80,9 +80,12 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 1) 해당 월의 거래내역 가져오기
+    // 1) 해당 월의 거래내역 가져오기 (다음 달 1일 미만 조건으로 2월/30일/31일 월말 경계 완벽 처리)
+    const [yearNum, monthNum] = yearMonth.split('-').map(Number);
     const startDate = `${yearMonth}-01`;
-    const endDate = `${yearMonth}-31`;
+    const nextYear = monthNum === 12 ? yearNum + 1 : yearNum;
+    const nextMonth = monthNum === 12 ? 1 : monthNum + 1;
+    const nextMonthStartDate = `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
 
     const { data: transactions, error: txErr } = await supabase
       .from('transactions')
@@ -92,7 +95,7 @@ export async function POST(request: NextRequest) {
       `)
       .eq('user_id', user.id)
       .gte('transaction_date', startDate)
-      .lte('transaction_date', endDate)
+      .lt('transaction_date', nextMonthStartDate)
       .eq('exclude_from_stats', false)
       .order('transaction_date', { ascending: true });
 
