@@ -448,23 +448,6 @@ export default function TransactionFormModal({
       };
 
       if (editingTransaction) {
-        // 기존 거래 잔액 롤백
-        const oldAmount = Number(editingTransaction.amount);
-        if (editingTransaction.type === 'EXPENSE' && editingTransaction.payment_method_id) {
-          await updateAccountBalance(editingTransaction.payment_method_id, +oldAmount);
-        } else if (editingTransaction.type === 'INCOME' && editingTransaction.payment_method_id) {
-          await updateAccountBalance(editingTransaction.payment_method_id, -oldAmount);
-        } else if (editingTransaction.type === 'CARD_PAYMENT' && editingTransaction.payment_method_id) {
-          await updateAccountBalance(editingTransaction.payment_method_id, +oldAmount);
-        } else if (editingTransaction.type === 'TRANSFER') {
-          if (editingTransaction.payment_method_id) {
-            await updateAccountBalance(editingTransaction.payment_method_id, +oldAmount);
-          }
-          if (editingTransaction.to_payment_method_id) {
-            await updateAccountBalance(editingTransaction.to_payment_method_id, -oldAmount);
-          }
-        }
-
         const { error: updateError } = await supabase
           .from('transactions')
           .update({
@@ -482,19 +465,7 @@ export default function TransactionFormModal({
         if (insertError) throw insertError;
       }
 
-      // 신규/수정된 거래에 대해 자산 잔액 반영
-      if (type === 'EXPENSE' && paymentMethodId) {
-        await updateAccountBalance(paymentMethodId, -parsedAmount);
-      } else if (type === 'INCOME' && paymentMethodId) {
-        await updateAccountBalance(paymentMethodId, +parsedAmount);
-      } else if (type === 'CARD_PAYMENT' && paymentMethodId) {
-        // 카드대금 납부 -> 출금 통장에서 잔액 차감
-        await updateAccountBalance(paymentMethodId, -parsedAmount);
-      } else if (type === 'TRANSFER') {
-        if (paymentMethodId) await updateAccountBalance(paymentMethodId, -parsedAmount);
-        if (toPaymentMethodId) await updateAccountBalance(toPaymentMethodId, +parsedAmount);
-      }
-
+      // 계좌 잔액은 시작 금액 + 실제 DB 거래내역 합산으로 자동 재계산됨
       onSuccess();
       onClose();
     } catch (err: any) {

@@ -12,6 +12,7 @@ import BudgetManagement from '@/components/BudgetManagement';
 import ExcelImportModal from '@/components/ExcelImportModal';
 import AnalyticsDashboard from '@/components/AnalyticsDashboard';
 import AIReportView from '@/components/AIReportView';
+import { calculateAccountBalances } from '@/lib/calculateBalances';
 import { RefreshCw, Sparkles, AlertCircle } from 'lucide-react';
 
 /**
@@ -79,16 +80,24 @@ export default function Home() {
         setCategories(catData || []);
       }
 
-      // 2. 결제수단 및 계좌 목록 조회
-      const { data: pmData, error: pmErr } = await supabase
-        .from('payment_methods')
-        .select('*')
-        .order('sort_order', { ascending: true });
+      // 2. 결제수단 및 계좌 목록 조회 + 전체 거래내역 기반 실시간 잔액 계산
+      const [pmRes, txSummaryRes] = await Promise.all([
+        supabase
+          .from('payment_methods')
+          .select('*')
+          .order('sort_order', { ascending: true }),
+        supabase
+          .from('transactions')
+          .select('type, amount, payment_method_id, to_payment_method_id'),
+      ]);
 
-      if (pmErr) {
-        console.error('결제수단 로딩 실패:', pmErr);
+      if (pmRes.error) {
+        console.error('결제수단 로딩 실패:', pmRes.error);
       } else {
-        setPaymentMethods(pmData || []);
+        const rawPayments = (pmRes.data || []) as PaymentMethod[];
+        const txSummaries = (txSummaryRes.data || []) as any[];
+        const computedPayments = calculateAccountBalances(rawPayments, txSummaries);
+        setPaymentMethods(computedPayments);
       }
     } catch (err: any) {
       console.error('기초 데이터 로딩 중 예외:', err);

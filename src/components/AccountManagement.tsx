@@ -98,13 +98,16 @@ export default function AccountManagement({
   };
 
   /**
-   * 기존 항목 수정 폼 열기
+   * 기존 항목 수정 폼 열기 (시작 금액 우선 로드)
    */
   const handleOpenEditForm = (pm: PaymentMethod) => {
     setEditingId(pm.id);
     setName(pm.name);
     setType(pm.type);
-    setBalance(pm.balance.toString());
+    const initialVal = pm.initial_balance !== undefined && pm.initial_balance !== null
+      ? pm.initial_balance
+      : pm.balance;
+    setBalance(String(initialVal || 0));
     setMemo(pm.memo || '');
     setError(null);
     setIsEditing(true);
@@ -259,12 +262,13 @@ export default function AccountManagement({
       if (!user) throw new Error('로그인이 필요합니다.');
 
       if (editingId) {
-        // 수정 (UPDATE)
+        // 수정 (UPDATE) - 시작 금액(initial_balance) 저장
         const { error: updateErr } = await supabase
           .from('payment_methods')
           .update({
             name: name.trim(),
             type,
+            initial_balance: parsedBalance,
             balance: parsedBalance,
             memo: memo.trim() ? memo.trim() : null,
           })
@@ -272,7 +276,7 @@ export default function AccountManagement({
 
         if (updateErr) throw updateErr;
       } else {
-        // 신규 추가 (INSERT)
+        // 신규 추가 (INSERT) - 시작 금액(initial_balance) 저장
         const { error: insertErr } = await supabase
           .from('payment_methods')
           .insert([
@@ -280,6 +284,7 @@ export default function AccountManagement({
               user_id: user.id,
               name: name.trim(),
               type,
+              initial_balance: parsedBalance,
               balance: parsedBalance,
               memo: memo.trim() ? memo.trim() : null,
               sort_order: paymentMethods.length + 1,
@@ -500,11 +505,11 @@ export default function AccountManagement({
               )}
             </div>
 
-            {/* 잔액 입력란: 자산(BANK, CASH)일 때만 표시 */}
+            {/* 시작 금액(기초 잔액) 입력란: 자산(BANK, CASH)일 때만 표시 */}
             {viewTab === 'ASSETS' && (
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  현재 잔액 (원)
+                  시작 금액 (초기 잔액, 원)
                 </label>
                 <input
                   type="number"
@@ -514,6 +519,9 @@ export default function AccountManagement({
                   placeholder="0"
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
+                <p className="text-[11px] text-slate-400 mt-1">
+                  현재 잔액은 <strong>시작 금액 + 수입 - 지출</strong>로 자동 계산됩니다.
+                </p>
               </div>
             )}
 
@@ -627,11 +635,21 @@ export default function AccountManagement({
                         </div>
                       </div>
 
-                      <div className="pt-2 border-t border-slate-100 flex items-baseline justify-between">
-                        <span className="text-xs text-slate-500">현재 잔액</span>
-                        <span className="text-xl font-extrabold text-blue-700">
-                          {Number(pm.balance || 0).toLocaleString()}원
-                        </span>
+                      <div className="pt-2 border-t border-slate-100 space-y-1">
+                        <div className="flex items-baseline justify-between">
+                          <span className="text-xs text-slate-500">현재 잔액 (자동 계산)</span>
+                          <span className="text-xl font-extrabold text-blue-700">
+                            {Number(pm.balance || 0).toLocaleString()}원
+                          </span>
+                        </div>
+                        {pm.initial_balance !== undefined && pm.initial_balance !== null && (
+                          <div className="flex items-center justify-between text-[11px] text-slate-400">
+                            <span>시작 금액</span>
+                            <span className="font-mono font-medium">
+                              {Number(pm.initial_balance).toLocaleString()}원
+                            </span>
+                          </div>
+                        )}
                       </div>
 
                       {pm.memo && (

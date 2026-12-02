@@ -492,25 +492,10 @@ export default function ExcelImportModal({
 
           setStatusMessage('거래 내역 데이터를 가계부에 등록하는 중...');
 
-          // 2. 거래내역 일괄 삽입 구성 및 계좌별 잔액 변동 계산
-          const balanceDeltas = new Map<string, number>();
-
+          // 2. 거래내역 일괄 삽입 구성 (잔액은 시작 금액 + 거래내역 합산으로 자동 재계산됨)
           const transactionsToInsert = parsedItems.map((item) => {
             const itemType = item.isIncome ? 'INCOME' : 'EXPENSE';
             const pmId = paymentMap.get(item.paymentName) || null;
-
-            // 계좌 잔액 증감 계산
-            if (pmId) {
-              const pmInfo = paymentInfoMap.get(item.paymentName);
-              if (pmInfo && (pmInfo.type === 'BANK' || pmInfo.type === 'CASH')) {
-                const currentDelta = balanceDeltas.get(pmId) || 0;
-                if (item.isIncome) {
-                  balanceDeltas.set(pmId, currentDelta + item.amount);
-                } else {
-                  balanceDeltas.set(pmId, currentDelta - item.amount);
-                }
-              }
-            }
 
             return {
               user_id: user.id,
@@ -531,25 +516,6 @@ export default function ExcelImportModal({
             const chunk = transactionsToInsert.slice(i, i + chunkSize);
             const { error: insertErr } = await supabase.from('transactions').insert(chunk);
             if (insertErr) throw insertErr;
-          }
-
-          // 3. 입금/출금 자산 계좌 잔액(balance) 일괄 업데이트 반영
-          setStatusMessage('자산 계좌 잔액을 동기화하는 중...');
-          for (const [pmId, delta] of balanceDeltas.entries()) {
-            if (delta === 0) continue;
-            const { data: currentPmData } = await supabase
-              .from('payment_methods')
-              .select('balance')
-              .eq('id', pmId)
-              .single();
-
-            const existingBal = currentPmData ? Number(currentPmData.balance || 0) : 0;
-            const updatedBalance = existingBal + delta;
-
-            await supabase
-              .from('payment_methods')
-              .update({ balance: updatedBalance })
-              .eq('id', pmId);
           }
 
           const incomeCount = parsedItems.filter((p) => p.isIncome).length;

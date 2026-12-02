@@ -28,7 +28,8 @@ export interface PaymentMethod {
   user_id: string;
   name: string;       // 계좌/결제수단 이름 (예: 신한 주거래통장, 국민카드, 현금)
   type: PaymentMethodType;
-  balance: number;    // 현재 잔액 (은행 계좌 및 현금)
+  initial_balance?: number; // 시작 금액 (기초 잔액)
+  balance: number;          // 실시간 계산된 현재 잔액 (시작 금액 + 거래내역 증감)
   memo?: string;
   sort_order: number;
   created_at: string;

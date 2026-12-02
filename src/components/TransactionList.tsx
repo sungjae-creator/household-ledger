@@ -77,82 +77,14 @@ export default function TransactionList({
   };
 
   /**
-   * 항목 삭제 핸들러 (계좌 잔액 원상복구 포함)
+   * 항목 삭제 핸들러 (삭제 후 시작 금액 + 남은 거래내역으로 잔액이 자동 재계산됨)
    */
   const handleDelete = async (tx: Transaction) => {
-    if (!confirm(`'${tx.description}' 내역을 정말 삭제하시겠습니까?\n(연동된 계좌의 잔액도 원래대로 안전하게 되돌려집니다.)`)) {
+    if (!confirm(`'${tx.description}' 내역을 정말 삭제하시겠습니까?\n(삭제 시 연동된 계좌의 잔액도 자동으로 다시 계산됩니다.)`)) {
       return;
     }
 
     try {
-      const amount = Number(tx.amount);
-
-      // 계좌 잔액 원상복구
-      if (tx.type === 'EXPENSE' && tx.payment_method_id) {
-        const { data: acc } = await supabase
-          .from('payment_methods')
-          .select('balance')
-          .eq('id', tx.payment_method_id)
-          .single();
-        if (acc) {
-          await supabase
-            .from('payment_methods')
-            .update({ balance: Number(acc.balance) + amount })
-            .eq('id', tx.payment_method_id);
-        }
-      } else if (tx.type === 'INCOME' && tx.payment_method_id) {
-        const { data: acc } = await supabase
-          .from('payment_methods')
-          .select('balance')
-          .eq('id', tx.payment_method_id)
-          .single();
-        if (acc) {
-          await supabase
-            .from('payment_methods')
-            .update({ balance: Number(acc.balance) - amount })
-            .eq('id', tx.payment_method_id);
-        }
-      } else if (tx.type === 'CARD_PAYMENT' && tx.payment_method_id) {
-        const { data: acc } = await supabase
-          .from('payment_methods')
-          .select('balance')
-          .eq('id', tx.payment_method_id)
-          .single();
-        if (acc) {
-          await supabase
-            .from('payment_methods')
-            .update({ balance: Number(acc.balance) + amount })
-            .eq('id', tx.payment_method_id);
-        }
-      } else if (tx.type === 'TRANSFER') {
-        if (tx.payment_method_id) {
-          const { data: fromAcc } = await supabase
-            .from('payment_methods')
-            .select('balance')
-            .eq('id', tx.payment_method_id)
-            .single();
-          if (fromAcc) {
-            await supabase
-              .from('payment_methods')
-              .update({ balance: Number(fromAcc.balance) + amount })
-              .eq('id', tx.payment_method_id);
-          }
-        }
-        if (tx.to_payment_method_id) {
-          const { data: toAcc } = await supabase
-            .from('payment_methods')
-            .select('balance')
-            .eq('id', tx.to_payment_method_id)
-            .single();
-          if (toAcc) {
-            await supabase
-              .from('payment_methods')
-              .update({ balance: Number(toAcc.balance) - amount })
-              .eq('id', tx.to_payment_method_id);
-          }
-        }
-      }
-
       // 거래내역 레코드 삭제
       const { error: delErr } = await supabase
         .from('transactions')
