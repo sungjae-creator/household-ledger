@@ -163,11 +163,16 @@ export default function TransactionFormModal({
     }
   }, [type, toPaymentMethodId, cardAccounts, editingTransaction]);
 
-  // 대분류 목록 추출
+  // 대분류 목록 추출 (지출에서는 수입 관련 항목 제외, 수입에서는 중복된 급여/금융소득 대분류 제외)
   const availableMajors = useMemo(() => {
     if (type === 'TRANSFER' || type === 'CARD_PAYMENT') return [];
     const majors = categories
-      .filter((c) => c.type === type)
+      .filter((c) => {
+        if (c.type !== type) return false;
+        if (type === 'EXPENSE' && c.major_name.includes('수입')) return false;
+        if (type === 'INCOME' && (c.major_name === '급여' || c.major_name === '금융소득')) return false;
+        return true;
+      })
       .map((c) => c.major_name);
     return Array.from(new Set(majors));
   }, [categories, type]);
