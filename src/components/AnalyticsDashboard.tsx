@@ -610,8 +610,8 @@ export default function AnalyticsDashboard({
                       </div>
                     )}
 
-                    {/* 대분류 상세 지출 내역 목록 */}
-                    <div className="mt-4 space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                    {/* 대분류 상세 지출 내역 목록 (스크롤 없이 전체 항목 표시) */}
+                    <div className="mt-4 space-y-1.5">
                       {categoryMajorData.map((item, idx) => (
                         <div
                           key={item.name}
