@@ -41,9 +41,11 @@ export default function Home() {
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
 
-  // 컴포넌트 마운트 시 오늘 연월 초기화
+  // 컴포넌트 마운트 시 한국(로컬) 시간 기준 오늘 연월 초기화
   useEffect(() => {
-    setCurrentMonth(new Date().toISOString().slice(0, 7));
+    const now = new Date();
+    const localMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    setCurrentMonth(localMonth);
   }, []);
 
   /**
@@ -105,8 +107,10 @@ export default function Home() {
 
       const [year, month] = currentMonth.split('-').map(Number);
       const startDate = `${currentMonth}-01`;
-      const nextMonthDate = new Date(year, month, 1);
-      const endDate = nextMonthDate.toISOString().split('T')[0];
+      // 타임존 오차 없는 순수 수학적 다음 달 1일 계산 (매월 말일 누락 버그 방지)
+      const nextYear = month === 12 ? year + 1 : year;
+      const nextMonth = month === 12 ? 1 : month + 1;
+      const endDate = `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
 
       // 거래내역 조회
       const { data, error } = await supabase

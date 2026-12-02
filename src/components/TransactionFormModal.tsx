@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Category, PaymentMethod, Transaction, TransactionType, PaymentMethodType } from '@/types/database';
 import { parsePaymentNotificationText } from '@/lib/parsePaymentText';
@@ -53,6 +53,7 @@ export default function TransactionFormModal({
   editingTransaction,
 }: TransactionFormModalProps) {
   const supabase = createClient();
+  const modalBodyRef = useRef<HTMLDivElement>(null);
 
   // 거래 유형 (지출 / 수입 / 이체 / 카드대금 납부)
   const [type, setType] = useState<TransactionType>('EXPENSE');
@@ -102,7 +103,8 @@ export default function TransactionFormModal({
 
   // 모달 오픈 또는 수정 대상 변경 시 초기화
   useEffect(() => {
-    const today = new Date().toISOString().split('T')[0];
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
     if (editingTransaction) {
       setType(editingTransaction.type);
@@ -340,6 +342,31 @@ export default function TransactionFormModal({
   };
 
   /**
+   * 오류 메시지 표시 및 모달 상단 스크롤 이동 (모바일/PC 모두에서 에러 즉시 확인 보장)
+   */
+  const showError = (msg: string) => {
+    setError(msg);
+    setLoading(false);
+    modalBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  /**
+   * 안전한 사용자 인증 정보 조회 (세션 만료 시 자동 갱신)
+   */
+  const getSafeUser = async () => {
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (sessionData?.session?.user) {
+      return sessionData.session.user;
+    }
+    const { data: refreshData } = await supabase.auth.refreshSession();
+    if (refreshData?.user) {
+      return refreshData.user;
+    }
+    const { data: userData } = await supabase.auth.getUser();
+    return userData?.user || null;
+  };
+
+  /**
    * 저장 핸들러
    */
   const handleSubmit = async (e: React.FormEvent) => {
@@ -347,55 +374,55 @@ export default function TransactionFormModal({
     setLoading(true);
     setError(null);
 
+    if (!transactionDate) {
+      showError('거래 날짜를 선택해 주세요.');
+      return;
+    }
+
     const parsedAmount = parseFloat(amount.replace(/,/g, ''));
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      setError('올바른 금액을 입력해 주세요.');
-      setLoading(false);
+      showError('올바른 금액을 입력해 주세요.');
+      return;
+    }
+
+    if (type === 'INCOME' && !paymentMethodId) {
+      showError('입금받을 계좌 또는 현금을 선택해 주세요.');
       return;
     }
 
     if (!description.trim()) {
-      setError('내역 설명을 입력해 주세요.');
-      setLoading(false);
+      showError(type === 'INCOME' ? '입금처 / 출처 내용을 입력해 주세요.' : '사용처 / 내역 설명을 입력해 주세요.');
       return;
     }
 
     // 유효성 검사
     if (type === 'TRANSFER') {
       if (!paymentMethodId || !toPaymentMethodId) {
-        setError('보내는 계좌와 받는 계좌를 모두 선택해 주세요.');
-        setLoading(false);
+        showError('보내는 계좌와 받는 계좌를 모두 선택해 주세요.');
         return;
       }
       if (paymentMethodId === toPaymentMethodId) {
-        setError('보내는 계좌와 받는 계좌는 서로 달라야 합니다.');
-        setLoading(false);
+        showError('보내는 계좌와 받는 계좌는 서로 달라야 합니다.');
         return;
       }
     }
 
     if (type === 'CARD_PAYMENT') {
       if (!paymentMethodId) {
-        setError('출금될 은행 통장 또는 현금을 선택해 주세요.');
-        setLoading(false);
+        showError('출금될 은행 통장 또는 현금을 선택해 주세요.');
         return;
       }
       if (!toPaymentMethodId) {
-        setError('납부할 대상 카드를 선택해 주세요.');
-        setLoading(false);
+        showError('납부할 대상 카드를 선택해 주세요.');
         return;
       }
     }
 
     try {
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser();
+      const user = await getSafeUser();
 
-      if (userError || !user) {
-        setError('로그인이 필요합니다. 다시 로그인해 주세요.');
-        setLoading(false);
+      if (!user) {
+        showError('로그인 세션이 만료되었습니다. 새로고침 후 다시 로그인해 주세요.');
         return;
       }
 
@@ -474,7 +501,10 @@ export default function TransactionFormModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-100 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
+      <div
+        ref={modalBodyRef}
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-100 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto"
+      >
         {/* 모달 헤더 */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50 sticky top-0 bg-white z-10">
           <h2 className="text-lg font-bold text-slate-800">
@@ -488,8 +518,8 @@ export default function TransactionFormModal({
           </button>
         </div>
 
-        {/* 폼 본문 */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        {/* 폼 본문 (브라우저 기본 툴팁 대신 명확한 한글 안내 메시지를 위해 noValidate 적용) */}
+        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4">
           {error && (
             <div className="p-3 bg-red-50 border border-red-200 text-red-600 rounded-xl text-sm flex items-start gap-2">
               <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />

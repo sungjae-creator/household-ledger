@@ -613,8 +613,9 @@ export default function ExcelImportModal({
       if (exportScope === 'MONTH' && exportMonth) {
         const [year, month] = exportMonth.split('-').map(Number);
         const startDate = `${exportMonth}-01`;
-        const nextMonthDate = new Date(year, month, 1);
-        const endDate = nextMonthDate.toISOString().split('T')[0];
+        const nextYear = month === 12 ? year + 1 : year;
+        const nextMonth = month === 12 ? 1 : month + 1;
+        const endDate = `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
 
         query = query.gte('transaction_date', startDate).lt('transaction_date', endDate);
       }
