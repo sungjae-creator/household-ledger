@@ -214,48 +214,104 @@ ${topMerchants.map((m, i) => `${i + 1}. ${m.name}: ${m.amount.toLocaleString()}�
 }
 `;
 
-    // 5) Google Gemini API 호출 (최신 gemini-2.5-flash 모델 우선 시도, 실패 시 1.5-flash 폴백)
-    const modelsToTry = ['gemini-2.5-flash', 'gemini-1.5-flash'];
+    // 5) Google Gemini API 호출
+    // 최신 공식 모델(gemini-3.8-flash 등) 우선 시도 후, 모두 실패 시 API 키에서 지원되는 모델을 자동 탐색(ListModels)
+    const preferredModels = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
     let aiResponseText = '';
-    let callError = null;
+    const attemptErrors: string[] = [];
 
-    for (const modelName of modelsToTry) {
-      try {
-        const response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [
-                {
-                  role: 'user',
-                  parts: [{ text: `${systemInstruction}\n\n${userPrompt}` }],
-                },
-              ],
-              generationConfig: {
-                temperature: 0.7,
-                responseMimeType: 'application/json',
+    const callGeminiModel = async (modelName: string) => {
+      const cleanName = modelName.replace(/^models\//, '');
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${cleanName}:generateContent?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [
+              {
+                role: 'user',
+                parts: [{ text: `${systemInstruction}\n\n${userPrompt}` }],
               },
-            }),
-          }
-        );
-
-        if (response.ok) {
-          const resData = await response.json();
-          aiResponseText = resData.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          if (aiResponseText) break;
-        } else {
-          const errData = await response.json();
-          callError = errData.error?.message || response.statusText;
+            ],
+            generationConfig: {
+              temperature: 0.7,
+              responseMimeType: 'application/json',
+            },
+          }),
         }
+      );
+
+      if (response.ok) {
+        const resData = await response.json();
+        const text = resData.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        if (text) return { ok: true, text };
+        return { ok: false, error: `${cleanName}: 응답 본문이 비어 있습니다.` };
+      } else {
+        const errData = await response.json().catch(() => ({}));
+        return { ok: false, error: `${cleanName}: ${errData.error?.message || response.statusText}` };
+      }
+    };
+
+    // 1차 시도: 권장 최신 모델 목록 순차 호출
+    for (const modelName of preferredModels) {
+      try {
+        const result = await callGeminiModel(modelName);
+        if (result.ok && result.text) {
+          aiResponseText = result.text;
+          break;
+        }
+        if (result.error) attemptErrors.push(result.error);
       } catch (err: any) {
-        callError = err.message;
+        attemptErrors.push(`${modelName}: ${err.message}`);
+      }
+    }
+
+    // 2차 자동 복구 시도: ListModels로 현재 API 키에서 사용 가능한 최신 flash 모델 동적 탐색
+    if (!aiResponseText) {
+      try {
+        const listRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`
+        );
+        if (listRes.ok) {
+          const listData = await listRes.json();
+          const availableModels: string[] = (listData.models || [])
+            .filter(
+              (m: any) =>
+                Array.isArray(m.supportedGenerationMethods) &&
+                m.supportedGenerationMethods.includes('generateContent') &&
+                typeof m.name === 'string' &&
+                m.name.includes('gemini') &&
+                !m.name.includes('image') &&
+                !m.name.includes('tts') &&
+                !m.name.includes('embedding') &&
+                !m.name.includes('omni')
+            )
+            .map((m: any) => m.name.replace(/^models\//, ''))
+            // flash 모델 우선 정렬
+            .sort((a: string, b: string) => {
+              const aFlash = a.includes('flash') ? 0 : 1;
+              const bFlash = b.includes('flash') ? 0 : 1;
+              return aFlash - bFlash;
+            });
+
+          for (const dynamicModel of availableModels.slice(0, 3)) {
+            if (preferredModels.includes(dynamicModel)) continue;
+            const result = await callGeminiModel(dynamicModel);
+            if (result.ok && result.text) {
+              aiResponseText = result.text;
+              break;
+            }
+            if (result.error) attemptErrors.push(result.error);
+          }
+        }
+      } catch (listErr: any) {
+        attemptErrors.push(`ListModels: ${listErr.message}`);
       }
     }
 
     if (!aiResponseText) {
-      throw new Error(`Gemini AI 분석 호출 실패: ${callError || '알 수 없는 오류'}`);
+      throw new Error(`Gemini AI 분석 호출 실패: ${attemptErrors[0] || '알 수 없는 오류'}`);
     }
 
     // 6) AI 응답 JSON 파싱
