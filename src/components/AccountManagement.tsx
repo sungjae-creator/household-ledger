@@ -182,14 +182,31 @@ export default function AccountManagement({
   };
 
   /**
-   * 특정 거래가 해당 계좌에 미치는 증감 영향(Delta) 계산 헬퍼
+   * 특정 거래가 해당 계좌/카드에 미치는 증감 영향(Delta) 계산 헬퍼
    */
-  const getTransactionImpact = (tx: any, accountId: string) => {
+  const getTransactionImpact = (tx: any, accountId: string, accountType?: PaymentMethodType) => {
     let delta = 0;
     let label = '';
     let badgeColor = '';
 
     const amount = Number(tx.amount || 0);
+
+    if (accountType === 'CARD') {
+      if (tx.type === 'EXPENSE') {
+        delta = -amount; // 카드 사용
+        label = '카드 결제';
+        badgeColor = 'bg-red-50 text-red-700 border-red-200';
+      } else if (tx.type === 'CARD_PAYMENT') {
+        delta = amount; // 카드대금 납부(상환)
+        label = '카드대금 납부';
+        badgeColor = 'bg-purple-50 text-purple-700 border-purple-200';
+      } else {
+        delta = amount;
+        label = '기타';
+        badgeColor = 'bg-slate-100 text-slate-700 border-slate-200';
+      }
+      return { delta, label, badgeColor };
+    }
 
     if (tx.type === 'INCOME') {
       delta = amount; // 입금 (+)
@@ -308,7 +325,7 @@ export default function AccountManagement({
   // 내역 모달 필터링 및 통계 계산
   const processedHistory = selectedAccountForHistory
     ? historyTransactions.map((tx) => {
-        const impact = getTransactionImpact(tx, selectedAccountForHistory.id);
+        const impact = getTransactionImpact(tx, selectedAccountForHistory.id, selectedAccountForHistory.type);
         return { ...tx, ...impact };
       })
     : [];
@@ -658,49 +675,71 @@ export default function AccountManagement({
               {cardAccounts.map((pm) => (
                 <div
                   key={pm.id}
-                  className="bg-white rounded-2xl p-5 border border-purple-200 hover:border-purple-400 hover:shadow-md transition group"
+                  className="bg-white rounded-2xl p-5 border border-purple-200 hover:border-purple-400 hover:shadow-md transition group flex flex-col justify-between"
                 >
-                  <div className="flex items-start justify-between mb-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 bg-purple-50 text-purple-600 rounded-xl flex items-center justify-center shrink-0">
-                        <CreditCard className="w-6 h-6" />
+                  <div>
+                    <div className="flex items-start justify-between mb-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-11 h-11 bg-purple-50 text-purple-600 rounded-xl flex items-center justify-center shrink-0">
+                          <CreditCard className="w-6 h-6" />
+                        </div>
+                        <div>
+                          <h4 className="font-bold text-slate-800 text-sm">{pm.name}</h4>
+                          <span className="text-[11px] font-semibold text-purple-600">
+                            결제 수단 (카드)
+                          </span>
+                        </div>
                       </div>
-                      <div>
-                        <h4 className="font-bold text-slate-800 text-sm">{pm.name}</h4>
-                        <span className="text-[11px] font-semibold text-purple-600">
-                          결제 수단 (카드)
-                        </span>
+
+                      {/* 작업 버튼: 내역 조회, 수정, 삭제 */}
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => handleOpenHistory(pm)}
+                          title="카드 사용 내역 조회"
+                          className="flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-purple-600 bg-purple-50 hover:bg-purple-100 rounded-lg transition cursor-pointer"
+                        >
+                          <History className="w-3.5 h-3.5" />
+                          <span>내역</span>
+                        </button>
+                        <button
+                          onClick={() => handleOpenEditForm(pm)}
+                          title="수정"
+                          className="p-1.5 text-slate-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition cursor-pointer"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(pm.id, pm.name)}
+                          title="삭제"
+                          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 opacity-60 group-hover:opacity-100 transition">
-                      <button
-                        onClick={() => handleOpenEditForm(pm)}
-                        title="수정"
-                        className="p-1.5 text-slate-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition cursor-pointer"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(pm.id, pm.name)}
-                        title="삭제"
-                        className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                    <div className="pt-2 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
+                      <span>지출 전용 결제수단</span>
+                      <span className="text-purple-600 font-medium">소비 시 사용</span>
                     </div>
+
+                    {pm.memo && (
+                      <div className="mt-2 text-[11px] text-slate-400 truncate">
+                        {pm.memo}
+                      </div>
+                    )}
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
-                    <span>지출 전용 결제수단</span>
-                    <span className="text-purple-600 font-medium">소비 시 사용</span>
+                  {/* 카드 하단 빠른 내역 바로가기 링크 */}
+                  <div className="mt-3 pt-2.5 border-t border-dashed border-slate-100 flex justify-end">
+                    <button
+                      onClick={() => handleOpenHistory(pm)}
+                      className="text-[11px] text-slate-500 hover:text-purple-600 font-semibold flex items-center gap-1 transition cursor-pointer"
+                    >
+                      <span>카드 사용 상세 내역 확인</span>
+                      <span>&rarr;</span>
+                    </button>
                   </div>
-
-                  {pm.memo && (
-                    <div className="mt-2 text-[11px] text-slate-400 truncate">
-                      {pm.memo}
-                    </div>
-                  )}
                 </div>
               ))}
             </div>
@@ -715,8 +754,16 @@ export default function AccountManagement({
             {/* 모달 상단 헤더 */}
             <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-100 bg-slate-50/60 sticky top-0 z-10">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
-                  {selectedAccountForHistory.type === 'BANK' ? (
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold ${
+                    selectedAccountForHistory.type === 'CARD'
+                      ? 'bg-purple-100 text-purple-700'
+                      : 'bg-blue-100 text-blue-700'
+                  }`}
+                >
+                  {selectedAccountForHistory.type === 'CARD' ? (
+                    <CreditCard className="w-5 h-5" />
+                  ) : selectedAccountForHistory.type === 'BANK' ? (
                     <Landmark className="w-5 h-5" />
                   ) : (
                     <Banknote className="w-5 h-5" />
@@ -727,16 +774,32 @@ export default function AccountManagement({
                     <h3 className="text-base sm:text-lg font-bold text-slate-800">
                       {selectedAccountForHistory.name}
                     </h3>
-                    <span className="text-xs px-2 py-0.5 rounded-md font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                      {selectedAccountForHistory.type === 'BANK' ? '은행 통장' : '현금 자산'}
+                    <span
+                      className={`text-xs px-2 py-0.5 rounded-md font-semibold border ${
+                        selectedAccountForHistory.type === 'CARD'
+                          ? 'bg-purple-50 text-purple-700 border-purple-200'
+                          : 'bg-blue-50 text-blue-700 border-blue-200'
+                      }`}
+                    >
+                      {selectedAccountForHistory.type === 'CARD'
+                        ? '결제 카드'
+                        : selectedAccountForHistory.type === 'BANK'
+                        ? '은행 통장'
+                        : '현금 자산'}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500">
-                    현재 저장된 잔액:{' '}
-                    <strong className="text-blue-700 font-extrabold text-sm">
-                      {Number(selectedAccountForHistory.balance || 0).toLocaleString()}원
-                    </strong>
-                  </p>
+                  {selectedAccountForHistory.type === 'CARD' ? (
+                    <p className="text-xs text-slate-500">
+                      선택한 기간 동안의 카드 사용 및 대금 납부 내역입니다.
+                    </p>
+                  ) : (
+                    <p className="text-xs text-slate-500">
+                      현재 저장된 잔액:{' '}
+                      <strong className="text-blue-700 font-extrabold text-sm">
+                        {Number(selectedAccountForHistory.balance || 0).toLocaleString()}원
+                      </strong>
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -748,32 +811,55 @@ export default function AccountManagement({
               </button>
             </div>
 
-            {/* 증감 요약 통계 배너 */}
-            <div className="px-5 sm:px-6 py-3.5 bg-slate-50/40 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-              <div className="p-2.5 bg-emerald-50/70 border border-emerald-100 rounded-xl">
-                <span className="text-emerald-700 font-semibold block mb-0.5">선택 기간 총 입금 (+)</span>
-                <span className="text-sm sm:text-base font-extrabold text-emerald-700">
-                  +{totalInflow.toLocaleString()}원
-                </span>
+            {/* 증감/사용 요약 통계 배너 */}
+            {selectedAccountForHistory.type === 'CARD' ? (
+              <div className="px-5 sm:px-6 py-3.5 bg-slate-50/40 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                <div className="p-2.5 bg-red-50/70 border border-red-100 rounded-xl">
+                  <span className="text-red-700 font-semibold block mb-0.5">선택 기간 총 사용액</span>
+                  <span className="text-sm sm:text-base font-extrabold text-red-700">
+                    -{totalOutflow.toLocaleString()}원
+                  </span>
+                </div>
+                <div className="p-2.5 bg-purple-50 border border-purple-200 rounded-xl">
+                  <span className="text-purple-700 font-semibold block mb-0.5">카드대금 납부액</span>
+                  <span className="text-sm sm:text-base font-extrabold text-purple-700">
+                    +{totalInflow.toLocaleString()}원
+                  </span>
+                </div>
+                <div className="col-span-2 sm:col-span-1 p-2.5 bg-slate-100 border border-slate-200 rounded-xl flex sm:flex-col justify-between sm:justify-start items-center sm:items-start">
+                  <span className="text-slate-600 font-semibold block mb-0.5">조회 건수</span>
+                  <span className="text-sm sm:text-base font-extrabold text-slate-800">
+                    총 {processedHistory.length}건
+                  </span>
+                </div>
               </div>
-              <div className="p-2.5 bg-red-50/70 border border-red-100 rounded-xl">
-                <span className="text-red-700 font-semibold block mb-0.5">선택 기간 총 출금 (-)</span>
-                <span className="text-sm sm:text-base font-extrabold text-red-700">
-                  -{totalOutflow.toLocaleString()}원
-                </span>
+            ) : (
+              <div className="px-5 sm:px-6 py-3.5 bg-slate-50/40 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                <div className="p-2.5 bg-emerald-50/70 border border-emerald-100 rounded-xl">
+                  <span className="text-emerald-700 font-semibold block mb-0.5">선택 기간 총 입금 (+)</span>
+                  <span className="text-sm sm:text-base font-extrabold text-emerald-700">
+                    +{totalInflow.toLocaleString()}원
+                  </span>
+                </div>
+                <div className="p-2.5 bg-red-50/70 border border-red-100 rounded-xl">
+                  <span className="text-red-700 font-semibold block mb-0.5">선택 기간 총 출금 (-)</span>
+                  <span className="text-sm sm:text-base font-extrabold text-red-700">
+                    -{totalOutflow.toLocaleString()}원
+                  </span>
+                </div>
+                <div className="col-span-2 sm:col-span-1 p-2.5 bg-blue-50/70 border border-blue-100 rounded-xl flex sm:flex-col justify-between sm:justify-start items-center sm:items-start">
+                  <span className="text-blue-700 font-semibold block mb-0.5">기간 순 증감액</span>
+                  <span
+                    className={`text-sm sm:text-base font-extrabold ${
+                      totalInflow - totalOutflow >= 0 ? 'text-blue-700' : 'text-red-600'
+                    }`}
+                  >
+                    {totalInflow - totalOutflow >= 0 ? '+' : ''}
+                    {(totalInflow - totalOutflow).toLocaleString()}원
+                  </span>
+                </div>
               </div>
-              <div className="col-span-2 sm:col-span-1 p-2.5 bg-blue-50/70 border border-blue-100 rounded-xl flex sm:flex-col justify-between sm:justify-start items-center sm:items-start">
-                <span className="text-blue-700 font-semibold block mb-0.5">기간 순 증감액</span>
-                <span
-                  className={`text-sm sm:text-base font-extrabold ${
-                    totalInflow - totalOutflow >= 0 ? 'text-blue-700' : 'text-red-600'
-                  }`}
-                >
-                  {totalInflow - totalOutflow >= 0 ? '+' : ''}
-                  {(totalInflow - totalOutflow).toLocaleString()}원
-                </span>
-              </div>
-            </div>
+            )}
 
             {/* 1) 기간 선택 탭 바 (최근 1개월 기본값) */}
             <div className="px-5 sm:px-6 py-2.5 bg-slate-100/70 border-b border-slate-200 flex items-center justify-between gap-2 overflow-x-auto">
@@ -861,7 +947,7 @@ export default function AccountManagement({
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
                 >
-                  입금만 (+)
+                  {selectedAccountForHistory.type === 'CARD' ? '대금 납부' : '입금만 (+)'}
                 </button>
                 <button
                   onClick={() => setHistoryFilter('EXPENSE')}
@@ -871,7 +957,7 @@ export default function AccountManagement({
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
                 >
-                  출금만 (-)
+                  {selectedAccountForHistory.type === 'CARD' ? '카드 사용 (-)' : '출금만 (-)'}
                 </button>
               </div>
 
@@ -965,7 +1051,13 @@ export default function AccountManagement({
                             {Math.abs(item.delta).toLocaleString()}원
                           </div>
                           <span className="text-[10px] text-slate-400">
-                            {isPositive ? '잔액 증가' : '잔액 차감'}
+                            {selectedAccountForHistory.type === 'CARD'
+                              ? isPositive
+                                ? '대금 납부'
+                                : '카드 사용'
+                              : isPositive
+                              ? '잔액 증가'
+                              : '잔액 차감'}
                           </span>
                         </div>
                       </div>
