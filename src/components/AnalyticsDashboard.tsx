@@ -41,7 +41,7 @@ interface AnalyticsDashboardProps {
   paymentMethods?: PaymentMethod[];
 }
 
-// 차트 색상 팔레트
+// 라이트모드 차트 색상 팔레트 (기존 유지)
 const COLORS = [
   '#3B82F6', // Blue
   '#EF4444', // Red
@@ -53,6 +53,16 @@ const COLORS = [
   '#F97316', // Orange
   '#64748B', // Slate
   '#84CC16', // Lime
+];
+
+// 다크모드 전용 차분한 차트 색상 팔레트
+const DARK_COLORS = [
+  '#7fa8e8',
+  '#ef8a8a',
+  '#5fc7a0',
+  '#e8c07f',
+  '#b49be8',
+  '#7fd0d8',
 ];
 
 /**
@@ -127,6 +137,26 @@ export default function AnalyticsDashboard({
   // 연간 1년치 전체 거래내역 상태
   const [yearlyTransactions, setYearlyTransactions] = useState<Transaction[]>([]);
   const [loadingYearly, setLoadingYearly] = useState<boolean>(false);
+
+  // 다크모드 감지 상태 (PC 768px 이상에서만 다크 팔레트 적용, 모바일·라이트모드는 기존 유지)
+  const [isDarkTheme, setIsDarkTheme] = useState<boolean>(false);
+  useEffect(() => {
+    const checkTheme = () => {
+      const isDarkAttr = document.documentElement.getAttribute('data-theme') === 'dark';
+      const isDesktop = window.innerWidth >= 768;
+      setIsDarkTheme(isDarkAttr && isDesktop);
+    };
+    checkTheme();
+    const observer = new MutationObserver(checkTheme);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    window.addEventListener('resize', checkTheme);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', checkTheme);
+    };
+  }, []);
+
+  const activeColors = isDarkTheme ? DARK_COLORS : COLORS;
 
   /**
    * 월간 분석: 이전 달로 이동
@@ -405,8 +435,8 @@ export default function AnalyticsDashboard({
             onClick={() => setViewMode('MONTHLY')}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-xs sm:text-sm transition-colors ${
               viewMode === 'MONTHLY'
-                ? 'bg-white text-blue-600 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'dm-tab-active bg-white text-blue-600 shadow-xs'
+                : 'dm-tab-inactive text-slate-600 hover:text-slate-900'
             }`}
           >
             <PieIcon className="w-4 h-4" />
@@ -416,8 +446,8 @@ export default function AnalyticsDashboard({
             onClick={() => setViewMode('YEARLY')}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-xs sm:text-sm transition-colors ${
               viewMode === 'YEARLY'
-                ? 'bg-white text-indigo-600 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'dm-tab-active bg-white text-indigo-600 shadow-xs'
+                : 'dm-tab-inactive text-slate-600 hover:text-slate-900'
             }`}
           >
             <BarChart3 className="w-4 h-4" />
@@ -476,32 +506,32 @@ export default function AnalyticsDashboard({
         <div className="space-y-6">
           {/* 월간 요약 카드 */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white p-4 rounded-2xl border border-slate-200">
-              <div className="flex items-center justify-between text-emerald-600 text-xs font-semibold mb-1">
+            <div className="dm-summary-income bg-white p-4 rounded-2xl border border-slate-200">
+              <div className="dm-summary-label flex items-center justify-between text-emerald-600 text-xs font-semibold mb-1">
                 <span>당월 총 수입</span>
                 <TrendingUp className="w-4 h-4" />
               </div>
-              <div className="text-xl sm:text-2xl font-bold text-slate-800">
+              <div className="dm-summary-value dm-amount text-xl sm:text-2xl font-bold text-slate-800">
                 +{monthlyTotalIncome.toLocaleString()}원
               </div>
             </div>
 
-            <div className="bg-white p-4 rounded-2xl border border-slate-200">
-              <div className="flex items-center justify-between text-red-600 text-xs font-semibold mb-1">
+            <div className="dm-summary-expense bg-white p-4 rounded-2xl border border-slate-200">
+              <div className="dm-summary-label flex items-center justify-between text-red-600 text-xs font-semibold mb-1">
                 <span>당월 총 소비 지출</span>
                 <TrendingDown className="w-4 h-4" />
               </div>
-              <div className="text-xl sm:text-2xl font-bold text-slate-800">
+              <div className="dm-summary-value dm-amount text-xl sm:text-2xl font-bold text-slate-800">
                 -{monthlyTotalExpense.toLocaleString()}원
               </div>
             </div>
 
-            <div className="bg-white p-4 rounded-2xl border border-slate-200">
-              <div className="flex items-center justify-between text-blue-600 text-xs font-semibold mb-1">
+            <div className="dm-summary-saving bg-white p-4 rounded-2xl border border-slate-200">
+              <div className="dm-summary-label flex items-center justify-between text-blue-600 text-xs font-semibold mb-1">
                 <span>당월 순 저축/잔여</span>
                 <Coins className="w-4 h-4" />
               </div>
-              <div className="text-xl sm:text-2xl font-bold text-slate-800">
+              <div className="dm-summary-value dm-amount text-xl sm:text-2xl font-bold text-slate-800">
                 {(monthlyTotalIncome - monthlyTotalExpense).toLocaleString()}원
               </div>
             </div>
@@ -536,8 +566,8 @@ export default function AnalyticsDashboard({
                           onClick={() => setExpenseViewType('PIE')}
                           className={`px-2.5 py-1 text-xs font-bold rounded-md transition-colors flex items-center gap-1 ${
                             expenseViewType === 'PIE'
-                              ? 'bg-white text-blue-600 shadow-xs'
-                              : 'text-slate-500 hover:text-slate-800'
+                              ? 'dm-tab-active bg-white text-blue-600 shadow-xs'
+                              : 'dm-tab-inactive text-slate-500 hover:text-slate-800'
                           }`}
                         >
                           <PieIcon className="w-3.5 h-3.5" />
@@ -547,8 +577,8 @@ export default function AnalyticsDashboard({
                           onClick={() => setExpenseViewType('BAR')}
                           className={`px-2.5 py-1 text-xs font-bold rounded-md transition-colors flex items-center gap-1 ${
                             expenseViewType === 'BAR'
-                              ? 'bg-white text-blue-600 shadow-xs'
-                              : 'text-slate-500 hover:text-slate-800'
+                              ? 'dm-tab-active bg-white text-blue-600 shadow-xs'
+                              : 'dm-tab-inactive text-slate-500 hover:text-slate-800'
                           }`}
                         >
                           <BarChart3 className="w-3.5 h-3.5" />
@@ -574,7 +604,8 @@ export default function AnalyticsDashboard({
                               {categoryMajorData.map((_, index) => (
                                 <Cell
                                   key={`cell-${index}`}
-                                  fill={COLORS[index % COLORS.length]}
+                                  fill={activeColors[index % activeColors.length]}
+                                  fillOpacity={isDarkTheme ? 0.85 : 1}
                                 />
                               ))}
                             </Pie>
@@ -590,7 +621,7 @@ export default function AnalyticsDashboard({
                             data={categoryMajorData}
                             margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
                           >
-                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDarkTheme ? '#2c3138' : '#F1F5F9'} />
                             <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#334155' }} />
                             <YAxis
                               tick={{ fontSize: 10, fill: '#64748B' }}
@@ -601,7 +632,8 @@ export default function AnalyticsDashboard({
                               {categoryMajorData.map((_, index) => (
                                 <Cell
                                   key={`cell-bar-${index}`}
-                                  fill={COLORS[index % COLORS.length]}
+                                  fill={activeColors[index % activeColors.length]}
+                                  fillOpacity={isDarkTheme ? 0.85 : 1}
                                 />
                               ))}
                             </Bar>
@@ -620,14 +652,14 @@ export default function AnalyticsDashboard({
                             key={item.name}
                             className={`flex items-center justify-between gap-2 text-xs py-1.5 px-2 rounded-lg border transition-colors ${
                               isSelected
-                                ? 'bg-blue-50/80 border-blue-200'
+                                ? 'dm-selected-row bg-blue-50/80 border-blue-200'
                                 : 'border-transparent border-b-slate-50 hover:bg-slate-50/70'
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
                               <span
                                 className="w-2.5 h-2.5 rounded-full shrink-0"
-                                style={{ backgroundColor: COLORS[idx % COLORS.length] }}
+                                style={{ backgroundColor: activeColors[idx % activeColors.length] }}
                               />
                               <span
                                 className={`font-semibold truncate ${
@@ -641,7 +673,7 @@ export default function AnalyticsDashboard({
                               <span className="text-slate-400 font-mono whitespace-nowrap">
                                 {item.percentage}%
                               </span>
-                              <span className="font-bold text-slate-800 whitespace-nowrap">
+                              <span className="dm-amount font-bold text-slate-800 whitespace-nowrap">
                                 {item.value.toLocaleString()}원
                               </span>
                               <button
@@ -652,8 +684,8 @@ export default function AnalyticsDashboard({
                                 }}
                                 className={`px-2 py-1 rounded-md text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
                                   isSelected
-                                    ? 'bg-blue-600 text-white shadow-2xs'
-                                    : 'bg-slate-100 hover:bg-blue-100 text-slate-600 hover:text-blue-700'
+                                    ? 'dm-btn-primary bg-blue-600 text-white shadow-2xs'
+                                    : 'dm-tab-inactive bg-slate-100 hover:bg-blue-100 text-slate-600 hover:text-blue-700'
                                 }`}
                               >
                                 {isSelected ? '선택됨' : '분석'}
@@ -682,8 +714,8 @@ export default function AnalyticsDashboard({
                           onClick={() => setAnalysisTab('CATEGORY')}
                           className={`px-2.5 py-1 text-xs font-bold rounded-md transition-colors flex items-center gap-1 ${
                             analysisTab === 'CATEGORY'
-                              ? 'bg-white text-blue-600 shadow-xs'
-                              : 'text-slate-500 hover:text-slate-800'
+                              ? 'dm-tab-active bg-white text-blue-600 shadow-xs'
+                              : 'dm-tab-inactive text-slate-500 hover:text-slate-800'
                           }`}
                         >
                           <Layers className="w-3.5 h-3.5" />
@@ -693,8 +725,8 @@ export default function AnalyticsDashboard({
                           onClick={() => setAnalysisTab('MERCHANT')}
                           className={`px-2.5 py-1 text-xs font-bold rounded-md transition-colors flex items-center gap-1 ${
                             analysisTab === 'MERCHANT'
-                              ? 'bg-white text-blue-600 shadow-xs'
-                              : 'text-slate-500 hover:text-slate-800'
+                              ? 'dm-tab-active bg-white text-blue-600 shadow-xs'
+                              : 'dm-tab-inactive text-slate-500 hover:text-slate-800'
                           }`}
                         >
                           <Store className="w-3.5 h-3.5" />
@@ -731,7 +763,7 @@ export default function AnalyticsDashboard({
                                 data={subCategoryOfSelectedMajor}
                                 margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
                               >
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDarkTheme ? '#2c3138' : '#F1F5F9'} />
                                 <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#334155' }} />
                                 <YAxis
                                   tick={{ fontSize: 10, fill: '#64748B' }}
@@ -742,7 +774,8 @@ export default function AnalyticsDashboard({
                                   {subCategoryOfSelectedMajor.map((_, index) => (
                                     <Cell
                                       key={`cell-sub-${index}`}
-                                      fill={COLORS[index % COLORS.length]}
+                                      fill={activeColors[index % activeColors.length]}
+                                      fillOpacity={isDarkTheme ? 0.85 : 1}
                                     />
                                   ))}
                                 </Bar>
@@ -760,7 +793,7 @@ export default function AnalyticsDashboard({
                               <div className="flex items-center gap-2">
                                 <span
                                   className="w-2.5 h-2.5 rounded-full shrink-0"
-                                  style={{ backgroundColor: COLORS[idx % COLORS.length] }}
+                                  style={{ backgroundColor: activeColors[idx % activeColors.length] }}
                                 />
                                 <span className="font-semibold text-slate-700">{item.name}</span>
                               </div>
@@ -791,7 +824,7 @@ export default function AnalyticsDashboard({
                               layout="vertical"
                               margin={{ top: 5, right: 15, left: -5, bottom: 5 }}
                             >
-                              <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#F1F5F9" />
+                              <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={isDarkTheme ? '#2c3138' : '#F1F5F9'} />
                               <XAxis
                                 type="number"
                                 domain={[0, 'auto']}
@@ -807,7 +840,12 @@ export default function AnalyticsDashboard({
                                 tickLine={false}
                               />
                               <Tooltip content={<SingleCompactTooltip />} />
-                              <Bar dataKey="amount" fill="#3B82F6" radius={[0, 6, 6, 0]} />
+                              <Bar
+                                dataKey="amount"
+                                fill={isDarkTheme ? '#7fa8e8' : '#3B82F6'}
+                                fillOpacity={isDarkTheme ? 0.85 : 1}
+                                radius={[0, 6, 6, 0]}
+                              />
                             </BarChart>
                           </ResponsiveContainer>
                         </div>
@@ -863,8 +901,8 @@ export default function AnalyticsDashboard({
                         onClick={() => setPaymentTab('CASH')}
                         className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors flex items-center gap-1.5 ${
                           paymentTab === 'CASH'
-                            ? 'bg-white text-emerald-600 shadow-xs'
-                            : 'text-slate-500 hover:text-slate-800'
+                            ? 'dm-tab-active bg-white text-emerald-600 shadow-xs'
+                            : 'dm-tab-inactive text-slate-500 hover:text-slate-800'
                         }`}
                       >
                         <Banknote className="w-3.5 h-3.5 shrink-0" />
@@ -874,8 +912,8 @@ export default function AnalyticsDashboard({
                         onClick={() => setPaymentTab('CARD')}
                         className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors flex items-center gap-1.5 ${
                           paymentTab === 'CARD'
-                            ? 'bg-white text-purple-600 shadow-xs'
-                            : 'text-slate-500 hover:text-slate-800'
+                            ? 'dm-tab-active bg-white text-purple-600 shadow-xs'
+                            : 'dm-tab-inactive text-slate-500 hover:text-slate-800'
                         }`}
                       >
                         <CreditCard className="w-3.5 h-3.5 shrink-0" />
@@ -1030,12 +1068,12 @@ export default function AnalyticsDashboard({
         <div className="space-y-6">
           {/* 3-1. 연간 3단 요약 카드 (PC/모바일 공통 표시) */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between text-emerald-600 text-xs font-semibold mb-1">
+            <div className="dm-summary-income bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+              <div className="dm-summary-label flex items-center justify-between text-emerald-600 text-xs font-semibold mb-1">
                 <span>{selectedYear}년 연간 총 수입</span>
                 <TrendingUp className="w-4 h-4" />
               </div>
-              <div className="text-2xl font-extrabold text-slate-800">
+              <div className="dm-summary-value dm-amount text-2xl font-extrabold text-slate-800">
                 +{yearlyTotalIncome.toLocaleString()}원
               </div>
               <span className="text-[11px] text-slate-400 mt-1 block">
@@ -1043,12 +1081,12 @@ export default function AnalyticsDashboard({
               </span>
             </div>
 
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between text-red-600 text-xs font-semibold mb-1">
+            <div className="dm-summary-expense bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+              <div className="dm-summary-label flex items-center justify-between text-red-600 text-xs font-semibold mb-1">
                 <span>{selectedYear}년 연간 총 소비 지출</span>
                 <TrendingDown className="w-4 h-4" />
               </div>
-              <div className="text-2xl font-extrabold text-slate-800">
+              <div className="dm-summary-value dm-amount text-2xl font-extrabold text-slate-800">
                 -{yearlyTotalExpense.toLocaleString()}원
               </div>
               <span className="text-[11px] text-slate-400 mt-1 block">
@@ -1056,13 +1094,13 @@ export default function AnalyticsDashboard({
               </span>
             </div>
 
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between text-indigo-600 text-xs font-semibold mb-1">
+            <div className="dm-summary-saving bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+              <div className="dm-summary-label flex items-center justify-between text-indigo-600 text-xs font-semibold mb-1">
                 <span>{selectedYear}년 연간 순 저축액</span>
                 <Coins className="w-4 h-4" />
               </div>
               <div
-                className={`text-2xl font-extrabold ${
+                className={`dm-summary-value dm-amount text-2xl font-extrabold ${
                   yearlyNetSavings >= 0 ? 'text-indigo-700' : 'text-red-600'
                 }`}
               >
@@ -1182,7 +1220,7 @@ export default function AnalyticsDashboard({
                     data={yearlyMonthlyComparisonData}
                     margin={{ top: 20, right: 20, left: 20, bottom: 5 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDarkTheme ? '#2c3138' : '#F1F5F9'} />
                     <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#334155' }} />
                     <YAxis
                       tick={{ fontSize: 12, fill: '#64748B' }}
@@ -1194,8 +1232,20 @@ export default function AnalyticsDashboard({
                       align="right"
                       wrapperStyle={{ paddingBottom: '10px', fontSize: '12px' }}
                     />
-                    <Bar dataKey="income" name="수입" fill="#10B981" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="expense" name="지출" fill="#EF4444" radius={[4, 4, 0, 0]} />
+                    <Bar
+                      dataKey="income"
+                      name="수입"
+                      fill={isDarkTheme ? '#5fc7a0' : '#10B981'}
+                      fillOpacity={isDarkTheme ? 0.85 : 1}
+                      radius={[4, 4, 0, 0]}
+                    />
+                    <Bar
+                      dataKey="expense"
+                      name="지출"
+                      fill={isDarkTheme ? '#ef8a8a' : '#EF4444'}
+                      fillOpacity={isDarkTheme ? 0.85 : 1}
+                      radius={[4, 4, 0, 0]}
+                    />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
