@@ -42,6 +42,11 @@ export default function Header({ userEmail, activeTab, setActiveTab }: HeaderPro
       const isDark = savedTheme === 'dark';
       setIsDarkMode(isDark);
       document.documentElement.classList.toggle('dark', isDark);
+      if (isDark) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
     } catch {
       setIsDarkMode(false);
     }
@@ -56,6 +61,11 @@ export default function Header({ userEmail, activeTab, setActiveTab }: HeaderPro
     try {
       localStorage.setItem('ledger_theme', nextIsDark ? 'dark' : 'light');
       document.documentElement.classList.toggle('dark', nextIsDark);
+      if (nextIsDark) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
     } catch {
       // 로컬 스토리지 접근 불가 환경 무시
     }

@@ -164,7 +164,7 @@ export default function TransactionList({
 
           <button
             onClick={onOpenAddModal}
-            className="flex items-center justify-center gap-1.5 px-3.5 sm:px-5 py-2 sm:py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-blue-200 transition cursor-pointer shrink-0"
+            className="dm-btn-primary flex items-center justify-center gap-1.5 px-3.5 sm:px-5 py-2 sm:py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-blue-200 transition cursor-pointer shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>내역 추가</span>
@@ -173,33 +173,33 @@ export default function TransactionList({
 
         {/* 3단 요약 카드 */}
         <div className="grid grid-cols-3 gap-2 sm:gap-4">
-          <div className="p-2.5 sm:p-4 bg-emerald-50/70 border border-emerald-100 rounded-xl text-center sm:text-left">
-            <div className="flex items-center justify-center sm:justify-between text-emerald-700 mb-0.5 sm:mb-1">
+          <div className="dm-summary-income p-2.5 sm:p-4 bg-emerald-50/70 border border-emerald-100 rounded-xl text-center sm:text-left">
+            <div className="dm-summary-label flex items-center justify-center sm:justify-between text-emerald-700 mb-0.5 sm:mb-1">
               <span className="text-[10px] sm:text-xs font-semibold">총 수입</span>
               <ArrowDownLeft className="w-3.5 h-3.5 hidden sm:inline" />
             </div>
-            <div className="text-xs sm:text-xl font-extrabold text-emerald-700 truncate">
+            <div className="dm-summary-value dm-amount text-xs sm:text-xl font-extrabold text-emerald-700 truncate">
               +{totalIncome.toLocaleString()}원
             </div>
           </div>
 
-          <div className="p-2.5 sm:p-4 bg-red-50/70 border border-red-100 rounded-xl text-center sm:text-left">
-            <div className="flex items-center justify-center sm:justify-between text-red-700 mb-0.5 sm:mb-1">
+          <div className="dm-summary-expense p-2.5 sm:p-4 bg-red-50/70 border border-red-100 rounded-xl text-center sm:text-left">
+            <div className="dm-summary-label flex items-center justify-center sm:justify-between text-red-700 mb-0.5 sm:mb-1">
               <span className="text-[10px] sm:text-xs font-semibold">총 지출</span>
               <ArrowUpRight className="w-3.5 h-3.5 hidden sm:inline" />
             </div>
-            <div className="text-xs sm:text-xl font-extrabold text-red-700 truncate">
+            <div className="dm-summary-value dm-amount text-xs sm:text-xl font-extrabold text-red-700 truncate">
               -{totalExpense.toLocaleString()}원
             </div>
           </div>
 
-          <div className="p-2.5 sm:p-4 bg-blue-50/70 border border-blue-100 rounded-xl text-center sm:text-left">
-            <div className="flex items-center justify-center sm:justify-between text-blue-700 mb-0.5 sm:mb-1">
+          <div className="dm-summary-saving p-2.5 sm:p-4 bg-blue-50/70 border border-blue-100 rounded-xl text-center sm:text-left">
+            <div className="dm-summary-label flex items-center justify-center sm:justify-between text-blue-700 mb-0.5 sm:mb-1">
               <span className="text-[10px] sm:text-xs font-semibold">순 저축</span>
               <ArrowLeftRight className="w-3.5 h-3.5 hidden sm:inline" />
             </div>
             <div
-              className={`text-xs sm:text-xl font-extrabold truncate ${
+              className={`dm-summary-value dm-amount text-xs sm:text-xl font-extrabold truncate ${
                 netSavings >= 0 ? 'text-blue-700' : 'text-red-600'
               }`}
             >
@@ -231,8 +231,8 @@ export default function TransactionList({
               onClick={() => setTypeFilter(type)}
               className={`whitespace-nowrap px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer shrink-0 ${
                 typeFilter === type
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  ? 'dm-tab-active bg-slate-900 text-white'
+                  : 'dm-tab-inactive text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
               {type === 'ALL'
@@ -281,10 +281,10 @@ export default function TransactionList({
                   </div>
                   <div className="flex items-center gap-2 sm:gap-3 font-semibold whitespace-nowrap">
                     {dayIncome > 0 && (
-                      <span className="text-emerald-600">+{dayIncome.toLocaleString()}원</span>
+                      <span className="dm-amount dm-income-text text-emerald-600">+{dayIncome.toLocaleString()}원</span>
                     )}
                     {dayExpense > 0 && (
-                      <span className="text-red-500">-{dayExpense.toLocaleString()}원</span>
+                      <span className="dm-amount dm-expense-text text-red-500">-{dayExpense.toLocaleString()}원</span>
                     )}
                   </div>
                 </div>
@@ -295,6 +295,13 @@ export default function TransactionList({
                     const isTransfer = tx.type === 'TRANSFER';
                     const isIncome = tx.type === 'INCOME';
                     const isCardPayment = tx.type === 'CARD_PAYMENT';
+                    const badgeColor = isCardPayment
+                      ? '#7fa8e8'
+                      : isTransfer
+                      ? '#b49be8'
+                      : isIncome
+                      ? '#5fc7a0'
+                      : tx.category?.color || '#ef8a8a';
 
                     return (
                       <div
@@ -305,7 +312,7 @@ export default function TransactionList({
                         <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           {/* 뱃지 아이콘 */}
                           <div
-                            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-[11px] sm:text-xs font-bold shrink-0 text-white ${
+                            className={`dm-category-badge w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-[11px] sm:text-xs font-bold shrink-0 text-white ${
                               isCardPayment
                                 ? 'bg-indigo-600'
                                 : isTransfer
@@ -316,7 +323,8 @@ export default function TransactionList({
                             }`}
                             style={{
                               backgroundColor: !isTransfer && !isIncome && !isCardPayment ? (tx.category?.color || '#EF4444') : undefined,
-                            }}
+                              '--badge-color': badgeColor,
+                            } as React.CSSProperties}
                           >
                             {isCardPayment
                               ? '카드'
@@ -380,14 +388,14 @@ export default function TransactionList({
                         {/* 2. 우측 영역: 금액 (줄바꿈 원천 차단: whitespace-nowrap & shrink-0) + 액션 버튼 */}
                         <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
                           <span
-                            className={`font-extrabold text-sm sm:text-base whitespace-nowrap shrink-0 ${
+                            className={`dm-amount font-extrabold text-sm sm:text-base whitespace-nowrap shrink-0 ${
                               isIncome
-                                ? 'text-emerald-600'
+                                ? 'dm-income-text text-emerald-600'
                                 : isCardPayment
-                                ? 'text-indigo-600'
+                                ? 'dm-saving-text text-indigo-600'
                                 : isTransfer
                                 ? 'text-purple-600'
-                                : 'text-red-600'
+                                : 'dm-expense-text text-red-600'
                             }`}
                           >
                             {isIncome ? '+' : isTransfer ? '' : isCardPayment ? '납부 ' : '-'}

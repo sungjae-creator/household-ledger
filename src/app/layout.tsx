@@ -61,8 +61,10 @@ export default function RootLayout({
                   var savedTheme = localStorage.getItem('ledger_theme');
                   if (savedTheme === 'dark') {
                     document.documentElement.classList.add('dark');
+                    document.documentElement.setAttribute('data-theme', 'dark');
                   } else {
                     document.documentElement.classList.remove('dark');
+                    document.documentElement.removeAttribute('data-theme');
                   }
                 } catch (e) {}
               })();

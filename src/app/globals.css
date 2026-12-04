@@ -20,218 +20,331 @@ body {
 }
 
 /* ============================================================================
+ * [다크모드 공통 색상 토큰 정의]
+ * - 차분하고 눈이 편안한 차콜/슬레이트 기반 토큰 체계
+ * ============================================================================ */
+:root[data-theme="dark"] {
+  --bg-base:      #121417;  /* 페이지 배경 */
+  --bg-surface:   #1a1d21;  /* 카드 */
+  --bg-elevated:  #23272d;  /* 호버, 선택 행, 입력창 */
+  --border:       #2c3138;
+
+  --text-primary:   #e6e8eb;
+  --text-secondary: #9aa1ab;
+  --text-muted:     #6b727c;
+
+  --income:   #5fc7a0;
+  --expense:  #ef8a8a;
+  --saving:   #7fa8e8;
+
+  --income-bg:  rgba(95, 199, 160, 0.08);
+  --expense-bg: rgba(239, 138, 138, 0.08);
+  --saving-bg:  rgba(127, 168, 232, 0.08);
+
+  --accent:       #5b8def;
+  --accent-hover: #6f9cf3;
+}
+
+/* ============================================================================
  * [PC 전용 다크 모드 스타일]
  * - 모바일 화면(767px 이하)에서는 적용되지 않으며, 항상 라이트 모드로 유지됩니다.
- * - PC/태블릿 화면(768px 이상)에서 상단 다크 모드 버튼을 켜면(html.dark) 적용됩니다.
+ * - PC/태블릿 화면(768px 이상)에서 data-theme="dark" 일 때만 적용됩니다.
  * ============================================================================ */
 @media (min-width: 768px) {
-  html.dark {
+  html[data-theme="dark"] {
     color-scheme: dark;
   }
 
-  html.dark body {
-    background-color: #0f172a;
-    color: #f1f5f9;
+  html[data-theme="dark"] body {
+    background-color: var(--bg-base);
+    color: var(--text-primary);
   }
 
-  /* 1. 주요 배경색 (전체 바탕 -> 카드 -> 서브 박스 순으로 계층 분리) */
-  html.dark .bg-slate-50 {
-    background-color: #0f172a;
+  /* 1. 페이지 및 카드 표면 */
+  html[data-theme="dark"] .bg-slate-50 {
+    background-color: var(--bg-base);
   }
-  html.dark .bg-slate-50\/50,
-  html.dark .bg-slate-50\/60,
-  html.dark .bg-slate-50\/70,
-  html.dark .bg-slate-50\/80 {
-    background-color: rgba(15, 23, 42, 0.7);
+  html[data-theme="dark"] .bg-white {
+    background-color: var(--bg-surface);
   }
-  html.dark .bg-white {
-    background-color: #1e293b;
+  html[data-theme="dark"] .bg-white\/95 {
+    background-color: rgba(26, 29, 33, 0.95);
   }
-  html.dark .bg-white\/95 {
-    background-color: rgba(30, 41, 59, 0.95);
-  }
-  html.dark .bg-slate-100,
-  html.dark .bg-slate-100\/70,
-  html.dark .bg-slate-100\/80 {
-    background-color: #334155;
-  }
-  html.dark .bg-slate-200,
-  html.dark .bg-slate-200\/90 {
-    background-color: #475569;
+  html[data-theme="dark"] .bg-slate-50\/40,
+  html[data-theme="dark"] .bg-slate-50\/50,
+  html[data-theme="dark"] .bg-slate-50\/60,
+  html[data-theme="dark"] .bg-slate-50\/70,
+  html[data-theme="dark"] .bg-slate-50\/80,
+  html[data-theme="dark"] .bg-slate-100,
+  html[data-theme="dark"] .bg-slate-100\/70,
+  html[data-theme="dark"] .bg-slate-100\/80,
+  html[data-theme="dark"] .bg-slate-200,
+  html[data-theme="dark"] .bg-slate-200\/70,
+  html[data-theme="dark"] .bg-slate-200\/90 {
+    background-color: var(--bg-elevated);
   }
 
-  /* 그라데이션 배너 내부의 흰색 액션 버튼은 시인성을 위해 밝은 흰색 유지 */
-  html.dark .bg-gradient-to-r .bg-white {
-    background-color: #ffffff;
-    color: #1d4ed8;
+  /* 호버 상태 */
+  html[data-theme="dark"] .hover\:bg-slate-50:hover,
+  html[data-theme="dark"] .hover\:bg-slate-50\/60:hover,
+  html[data-theme="dark"] .hover\:bg-slate-50\/70:hover,
+  html[data-theme="dark"] .hover\:bg-slate-100:hover,
+  html[data-theme="dark"] .hover\:bg-slate-200:hover {
+    background-color: var(--bg-elevated);
   }
 
-  /* 2. 호버 배경색 */
-  html.dark .hover\:bg-slate-50:hover,
-  html.dark .hover\:bg-slate-50\/60:hover,
-  html.dark .hover\:bg-slate-50\/70:hover {
-    background-color: #273549;
+  /* 2. 테두리 및 구분선 */
+  html[data-theme="dark"] .border-slate-50,
+  html[data-theme="dark"] .border-slate-100,
+  html[data-theme="dark"] .border-slate-200,
+  html[data-theme="dark"] .border-slate-200\/70,
+  html[data-theme="dark"] .border-slate-200\/80,
+  html[data-theme="dark"] .border-slate-300 {
+    border-color: var(--border);
   }
-  html.dark .hover\:bg-slate-100:hover {
-    background-color: #334155;
-  }
-  html.dark .hover\:bg-slate-200:hover {
-    background-color: #475569;
-  }
-
-  /* 3. 테두리 및 구분선 색상 */
-  html.dark .border-slate-100 {
-    border-color: #293548;
-  }
-  html.dark .border-slate-200,
-  html.dark .border-slate-200\/80,
-  html.dark .border-slate-300 {
-    border-color: #334155;
-  }
-  html.dark .divide-slate-100 > :not(:last-child) {
-    border-color: #293548;
-  }
-  html.dark .divide-slate-200 > :not(:last-child) {
-    border-color: #334155;
+  html[data-theme="dark"] .divide-slate-100 > :not(:last-child),
+  html[data-theme="dark"] .divide-slate-200 > :not(:last-child) {
+    border-color: var(--border);
   }
 
-  /* 4. 기본 텍스트 색상 */
-  html.dark .text-slate-900,
-  html.dark .text-slate-800 {
-    color: #f1f5f9;
+  /* 3. 텍스트 계층 (순백 #fff 금지 -> --text-primary, 보조 -> --text-secondary, 희미함 -> --text-muted) */
+  html[data-theme="dark"] .text-slate-900,
+  html[data-theme="dark"] .text-slate-800,
+  html[data-theme="dark"] .text-slate-700 {
+    color: var(--text-primary);
   }
-  html.dark .text-slate-700 {
-    color: #e2e8f0;
+  html[data-theme="dark"] .text-slate-600,
+  html[data-theme="dark"] .text-slate-500 {
+    color: var(--text-secondary);
   }
-  html.dark .text-slate-600 {
-    color: #cbd5e1;
+  html[data-theme="dark"] .text-slate-400,
+  html[data-theme="dark"] .text-slate-300 {
+    color: var(--text-muted);
   }
-  html.dark .text-slate-500 {
-    color: #94a3b8;
+  html[data-theme="dark"] .text-white {
+    color: var(--text-primary);
   }
-  html.dark .text-slate-400 {
-    color: #94a3b8;
-  }
-  html.dark .hover\:text-slate-900:hover,
-  html.dark .hover\:text-slate-800:hover {
-    color: #ffffff;
-  }
-
-  /* 5. 입력 폼 요소 (input, select, textarea) */
-  html.dark input:not([type="checkbox"]):not([type="radio"]),
-  html.dark select,
-  html.dark textarea {
-    background-color: #0f172a;
-    color: #f1f5f9;
-    border-color: #475569;
-  }
-  html.dark input::placeholder,
-  html.dark textarea::placeholder {
-    color: #64748b;
-  }
-  html.dark input:focus,
-  html.dark select:focus,
-  html.dark textarea:focus {
-    background-color: #0f172a;
+  html[data-theme="dark"] .hover\:text-slate-900:hover,
+  html[data-theme="dark"] .hover\:text-slate-800:hover {
+    color: var(--text-primary);
   }
 
-  /* 6. 상태별 파스텔 뱃지 및 요약 박스 (눈부심 방지 다크 톤 보정) */
-  html.dark .bg-blue-50,
-  html.dark .bg-blue-50\/70 {
-    background-color: rgba(37, 99, 235, 0.16);
+  /* 4. 입력 폼 요소 (input, select, textarea) */
+  html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
+  html[data-theme="dark"] select,
+  html[data-theme="dark"] textarea {
+    background-color: var(--bg-elevated);
+    color: var(--text-primary);
+    border-color: var(--border);
   }
-  html.dark .border-blue-100,
-  html.dark .border-blue-200 {
-    border-color: rgba(59, 130, 246, 0.35);
-  }
-  html.dark .text-blue-700,
-  html.dark .text-blue-600 {
-    color: #60a5fa;
-  }
-
-  html.dark .bg-emerald-50,
-  html.dark .bg-emerald-50\/50,
-  html.dark .bg-emerald-50\/60,
-  html.dark .bg-emerald-50\/70 {
-    background-color: rgba(16, 185, 129, 0.15);
-  }
-  html.dark .border-emerald-100,
-  html.dark .border-emerald-200 {
-    border-color: rgba(16, 185, 129, 0.35);
-  }
-  html.dark .text-emerald-800,
-  html.dark .text-emerald-700,
-  html.dark .text-emerald-600 {
-    color: #34d399;
+  html[data-theme="dark"] input::placeholder,
+  html[data-theme="dark"] textarea::placeholder {
+    color: var(--text-muted);
   }
 
-  html.dark .bg-red-50,
-  html.dark .bg-red-50\/50,
-  html.dark .bg-red-50\/70,
-  html.dark .bg-rose-50 {
-    background-color: rgba(239, 68, 68, 0.16);
+  /* 5. 주요 액션 버튼 (+ 내역 추가 등) */
+  html[data-theme="dark"] .dm-btn-primary {
+    background-color: var(--accent);
+    color: #f5f7fa;
+    box-shadow: none;
   }
-  html.dark .border-red-100,
-  html.dark .border-red-200,
-  html.dark .border-rose-200 {
-    border-color: rgba(239, 68, 68, 0.35);
-  }
-  html.dark .text-red-700,
-  html.dark .text-red-600,
-  html.dark .text-rose-700,
-  html.dark .text-rose-600 {
-    color: #f87171;
+  html[data-theme="dark"] .dm-btn-primary:hover {
+    background-color: var(--accent-hover);
   }
 
-  html.dark .bg-amber-50,
-  html.dark .bg-amber-50\/70 {
-    background-color: rgba(245, 158, 11, 0.15);
+  /* 6. 요약 카드 (총 수입 / 총 지출 / 순 저축) */
+  html[data-theme="dark"] .dm-summary-income {
+    background-color: var(--bg-surface);
+    background-image: linear-gradient(var(--income-bg), var(--income-bg));
+    border-color: rgba(95, 199, 160, 0.25);
   }
-  html.dark .border-amber-200 {
-    border-color: rgba(245, 158, 11, 0.35);
-  }
-  html.dark .text-amber-800,
-  html.dark .text-amber-700 {
-    color: #fbbf24;
-  }
-
-  html.dark .bg-indigo-50,
-  html.dark .bg-indigo-50\/50 {
-    background-color: rgba(99, 102, 241, 0.18);
-  }
-  html.dark .border-indigo-100,
-  html.dark .border-indigo-200 {
-    border-color: rgba(99, 102, 241, 0.35);
-  }
-  html.dark .text-indigo-700,
-  html.dark .text-indigo-600 {
-    color: #a5b4fc;
+  html[data-theme="dark"] .dm-summary-income .dm-summary-label,
+  html[data-theme="dark"] .dm-summary-income .dm-summary-value {
+    color: var(--income);
   }
 
-  html.dark .bg-purple-50 {
-    background-color: rgba(168, 85, 247, 0.16);
+  html[data-theme="dark"] .dm-summary-expense {
+    background-color: var(--bg-surface);
+    background-image: linear-gradient(var(--expense-bg), var(--expense-bg));
+    border-color: rgba(239, 138, 138, 0.25);
   }
-  html.dark .border-purple-200 {
-    border-color: rgba(168, 85, 247, 0.35);
-  }
-  html.dark .text-purple-700,
-  html.dark .text-purple-600 {
-    color: #c084fc;
-  }
-
-  /* 7. 그림자 완화 (다크 모드에서는 밝은 그림자 제거) */
-  html.dark .shadow-blue-200,
-  html.dark .shadow-emerald-200,
-  html.dark .shadow-indigo-100,
-  html.dark .shadow-indigo-200 {
-    --tw-shadow-color: rgba(0, 0, 0, 0.4);
+  html[data-theme="dark"] .dm-summary-expense .dm-summary-label,
+  html[data-theme="dark"] .dm-summary-expense .dm-summary-value {
+    color: var(--expense);
   }
 
-  /* 8. Recharts 그래프 축/텍스트 및 그리드 가독성 보정 */
-  html.dark .recharts-cartesian-grid line {
-    stroke: #334155 !important;
+  html[data-theme="dark"] .dm-summary-saving {
+    background-color: var(--bg-surface);
+    background-image: linear-gradient(var(--saving-bg), var(--saving-bg));
+    border-color: rgba(127, 168, 232, 0.25);
   }
-  html.dark .recharts-cartesian-axis-tick text {
-    fill: #94a3b8 !important;
+  html[data-theme="dark"] .dm-summary-saving .dm-summary-label,
+  html[data-theme="dark"] .dm-summary-saving .dm-summary-value {
+    color: var(--saving);
+  }
+
+  /* 7. 금액 숫자 (font-weight 600 및 눈이 편한 시그널 컬러) */
+  html[data-theme="dark"] .dm-amount {
+    font-weight: 600;
+  }
+  html[data-theme="dark"] .dm-income-text {
+    color: var(--income);
+  }
+  html[data-theme="dark"] .dm-expense-text {
+    color: var(--expense);
+  }
+  html[data-theme="dark"] .dm-saving-text {
+    color: var(--saving);
+  }
+
+  /* 8. 카테고리 뱃지 (진한 단색 배경 -> 15% 틴트 배경 + 해당 색 글씨) */
+  html[data-theme="dark"] .dm-category-badge {
+    background-color: color-mix(in srgb, var(--badge-color, #ef8a8a) 15%, transparent) !important;
+    color: var(--badge-color, #ef8a8a) !important;
+  }
+
+  /* 9. 탭 / 필터 버튼 (활성: --bg-elevated + --text-primary, 비활성: --text-secondary) */
+  html[data-theme="dark"] .dm-tab-active {
+    background-color: var(--bg-elevated);
+    color: var(--text-primary);
+    border-color: var(--border);
+  }
+  html[data-theme="dark"] .dm-tab-inactive {
+    background-color: transparent;
+    color: var(--text-secondary);
+  }
+  html[data-theme="dark"] .dm-tab-inactive:hover {
+    background-color: var(--bg-elevated);
+    color: var(--text-primary);
+  }
+
+  /* 10. 선택된 행 (통계 화면 "선택됨": --bg-elevated + 왼쪽 3px solid var(--saving)) */
+  html[data-theme="dark"] .dm-selected-row {
+    background-color: var(--bg-elevated);
+    border-color: var(--border);
+    border-left: 3px solid var(--saving);
+  }
+
+  /* 11. 일반 파스텔 박스/뱃지 톤 다운 */
+  html[data-theme="dark"] .bg-blue-50,
+  html[data-theme="dark"] .bg-blue-50\/70,
+  html[data-theme="dark"] .bg-blue-50\/80 {
+    background-color: var(--saving-bg);
+  }
+  html[data-theme="dark"] .border-blue-100,
+  html[data-theme="dark"] .border-blue-200 {
+    border-color: rgba(127, 168, 232, 0.25);
+  }
+  html[data-theme="dark"] .text-blue-700,
+  html[data-theme="dark"] .text-blue-600 {
+    color: var(--saving);
+  }
+
+  html[data-theme="dark"] .bg-emerald-50,
+  html[data-theme="dark"] .bg-emerald-50\/50,
+  html[data-theme="dark"] .bg-emerald-50\/60,
+  html[data-theme="dark"] .bg-emerald-50\/70 {
+    background-color: var(--income-bg);
+  }
+  html[data-theme="dark"] .border-emerald-100,
+  html[data-theme="dark"] .border-emerald-200 {
+    border-color: rgba(95, 199, 160, 0.25);
+  }
+  html[data-theme="dark"] .text-emerald-800,
+  html[data-theme="dark"] .text-emerald-700,
+  html[data-theme="dark"] .text-emerald-600 {
+    color: var(--income);
+  }
+
+  html[data-theme="dark"] .bg-red-50,
+  html[data-theme="dark"] .bg-red-50\/40,
+  html[data-theme="dark"] .bg-red-50\/50,
+  html[data-theme="dark"] .bg-red-50\/70,
+  html[data-theme="dark"] .bg-rose-50 {
+    background-color: var(--expense-bg);
+  }
+  html[data-theme="dark"] .border-red-100,
+  html[data-theme="dark"] .border-red-200,
+  html[data-theme="dark"] .border-rose-200 {
+    border-color: rgba(239, 138, 138, 0.25);
+  }
+  html[data-theme="dark"] .text-red-700,
+  html[data-theme="dark"] .text-red-600,
+  html[data-theme="dark"] .text-red-500,
+  html[data-theme="dark"] .text-rose-700,
+  html[data-theme="dark"] .text-rose-600,
+  html[data-theme="dark"] .text-rose-500 {
+    color: var(--expense);
+  }
+
+  html[data-theme="dark"] .bg-amber-50,
+  html[data-theme="dark"] .bg-amber-50\/70 {
+    background-color: rgba(232, 192, 127, 0.08);
+  }
+  html[data-theme="dark"] .border-amber-200 {
+    border-color: rgba(232, 192, 127, 0.25);
+  }
+  html[data-theme="dark"] .text-amber-800,
+  html[data-theme="dark"] .text-amber-700 {
+    color: #e8c07f;
+  }
+
+  html[data-theme="dark"] .bg-indigo-50,
+  html[data-theme="dark"] .bg-indigo-50\/50,
+  html[data-theme="dark"] .bg-indigo-50\/60 {
+    background-color: rgba(127, 168, 232, 0.08);
+  }
+  html[data-theme="dark"] .border-indigo-100,
+  html[data-theme="dark"] .border-indigo-200 {
+    border-color: rgba(127, 168, 232, 0.25);
+  }
+  html[data-theme="dark"] .text-indigo-800,
+  html[data-theme="dark"] .text-indigo-700,
+  html[data-theme="dark"] .text-indigo-600 {
+    color: var(--saving);
+  }
+
+  html[data-theme="dark"] .bg-purple-50,
+  html[data-theme="dark"] .bg-purple-50\/50 {
+    background-color: rgba(180, 155, 232, 0.08);
+  }
+  html[data-theme="dark"] .border-purple-100,
+  html[data-theme="dark"] .border-purple-200 {
+    border-color: rgba(180, 155, 232, 0.25);
+  }
+  html[data-theme="dark"] .text-purple-700,
+  html[data-theme="dark"] .text-purple-600 {
+    color: #b49be8;
+  }
+
+  /* 그라데이션 배너 내부의 흰색 액션 버튼 시인성 유지 */
+  html[data-theme="dark"] .bg-gradient-to-r .bg-white {
+    background-color: var(--bg-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+  }
+
+  /* 그림자 완화 */
+  html[data-theme="dark"] .shadow-blue-200,
+  html[data-theme="dark"] .shadow-emerald-200,
+  html[data-theme="dark"] .shadow-indigo-100,
+  html[data-theme="dark"] .shadow-indigo-200 {
+    --tw-shadow-color: rgba(0, 0, 0, 0.35);
+  }
+
+  /* 12. Recharts 차트 축선, 그리드선 및 막대/도넛 opacity 0.85 */
+  html[data-theme="dark"] .recharts-cartesian-grid line {
+    stroke: var(--border) !important;
+  }
+  html[data-theme="dark"] .recharts-cartesian-axis-line,
+  html[data-theme="dark"] .recharts-cartesian-axis-tick-line {
+    stroke: var(--border) !important;
+  }
+  html[data-theme="dark"] .recharts-cartesian-axis-tick text {
+    fill: var(--text-secondary) !important;
+  }
+  html[data-theme="dark"] .recharts-bar-rectangle path,
+  html[data-theme="dark"] .recharts-pie-sector path {
+    fill-opacity: 0.85;
   }
 }
