@@ -742,8 +742,8 @@ export default function ExcelImportModal({
                 onClick={() => setExportScope('MONTH')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                   exportScope === 'MONTH'
-                    ? 'bg-white text-blue-600 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'dm-tab-active bg-white text-blue-600 shadow-xs'
+                    : 'dm-tab-inactive text-slate-600 hover:text-slate-900'
                 }`}
               >
                 특정 월 선택
@@ -753,8 +753,8 @@ export default function ExcelImportModal({
                 onClick={() => setExportScope('ALL')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                   exportScope === 'ALL'
-                    ? 'bg-white text-blue-600 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'dm-tab-active bg-white text-blue-600 shadow-xs'
+                    : 'dm-tab-inactive text-slate-600 hover:text-slate-900'
                 }`}
               >
                 전체 기간
@@ -779,7 +779,7 @@ export default function ExcelImportModal({
             type="button"
             onClick={handleExportExcel}
             disabled={exportLoading}
-            className="flex items-center justify-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl shadow-md shadow-blue-200 transition disabled:opacity-50 cursor-pointer shrink-0"
+            className="dm-btn-primary flex items-center justify-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl shadow-md shadow-blue-200 transition disabled:opacity-50 cursor-pointer shrink-0"
           >
             {exportLoading ? (
               <RefreshCw className="w-4 h-4 animate-spin" />
@@ -931,7 +931,7 @@ export default function ExcelImportModal({
               <button
                 onClick={handleImport}
                 disabled={loading}
-                className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-md shadow-emerald-200 transition disabled:opacity-50 cursor-pointer shrink-0"
+                className="dm-btn-primary w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-md shadow-emerald-200 transition disabled:opacity-50 cursor-pointer shrink-0"
               >
                 {loading && <RefreshCw className="w-4 h-4 animate-spin" />}
                 <span>{loading ? '데이터 저장 중...' : '가계부로 일괄 가져오기'}</span>

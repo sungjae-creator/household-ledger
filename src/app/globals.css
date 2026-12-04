@@ -317,7 +317,16 @@ body {
     color: #b49be8;
   }
 
-  /* 그라데이션 배너 내부의 흰색 액션 버튼 시인성 유지 */
+  /* 그라데이션 배너 다크모드 차분한 톤 다운 및 내부 버튼 시인성 유지 */
+  html[data-theme="dark"] .dm-hero-banner {
+    background-image: none;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border);
+    box-shadow: none;
+  }
+  html[data-theme="dark"] .dm-hero-banner .text-blue-200 {
+    color: var(--text-secondary);
+  }
   html[data-theme="dark"] .bg-gradient-to-r .bg-white {
     background-color: var(--bg-elevated);
     color: var(--text-primary);

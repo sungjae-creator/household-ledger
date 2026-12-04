@@ -327,7 +327,7 @@ export default function AIReportView({
           })()}
 
           {/* 2) 다음 달 실천 절약 액션 플랜 TOP 3 */}
-          <div className="bg-gradient-to-br from-indigo-900 to-slate-900 rounded-2xl p-6 sm:p-8 text-white shadow-lg shadow-indigo-100">
+          <div className="dm-hero-banner bg-gradient-to-br from-indigo-900 to-slate-900 rounded-2xl p-6 sm:p-8 text-white shadow-lg shadow-indigo-100">
             <div className="flex items-center gap-2.5 mb-2">
               <div className="w-8 h-8 rounded-xl bg-indigo-500/30 text-amber-300 flex items-center justify-center font-bold">
                 <Lightbulb className="w-5 h-5 text-amber-300" />
@@ -488,7 +488,7 @@ export default function AIReportView({
             <button
               onClick={() => handleGenerateReport(false)}
               disabled={analyzing}
-              className="flex items-center justify-center gap-2 px-8 py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-sm rounded-xl shadow-md shadow-indigo-200 transition cursor-pointer disabled:opacity-50"
+              className="dm-btn-primary flex items-center justify-center gap-2 px-8 py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-sm rounded-xl shadow-md shadow-indigo-200 transition cursor-pointer disabled:opacity-50"
             >
               <Sparkles className="w-4 h-4" />
               <span>지금 AI 분석 보고서 생성하기</span>

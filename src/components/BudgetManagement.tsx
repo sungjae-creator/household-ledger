@@ -165,6 +165,24 @@ export default function BudgetManagement({
   const [yearlyTransactions, setYearlyTransactions] = useState<Transaction[]>([]);
   const [loadingReview, setLoadingReview] = useState<boolean>(false);
 
+  // 다크모드 감지 (PC 768px 이상에서만 차트 다크 팔레트 적용, 라이트·모바일은 기존 유지)
+  const [isDarkTheme, setIsDarkTheme] = useState<boolean>(false);
+  useEffect(() => {
+    const checkTheme = () => {
+      const isDarkAttr = document.documentElement.getAttribute('data-theme') === 'dark';
+      const isDesktop = window.innerWidth >= 768;
+      setIsDarkTheme(isDarkAttr && isDesktop);
+    };
+    checkTheme();
+    const observer = new MutationObserver(checkTheme);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    window.addEventListener('resize', checkTheme);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', checkTheme);
+    };
+  }, []);
+
   // 고유 지출 대분류 목록 (지출 관리 전용이므로 '주수입', '부수입' 등 수입 관련 분류는 제외)
   const expenseMajors = useMemo(() => {
     const list = categories
@@ -606,35 +624,37 @@ export default function BudgetManagement({
 
             {/* 상단 요약 카드 */}
             <div className="grid grid-cols-3 gap-2 pt-1">
-              <div className="bg-slate-50 border border-slate-200/80 p-2.5 sm:p-3.5 rounded-xl text-center">
-                <span className="text-[11px] sm:text-xs text-slate-500 font-medium block whitespace-nowrap">
+              <div className="dm-summary-saving bg-slate-50 border border-slate-200/80 p-2.5 sm:p-3.5 rounded-xl text-center">
+                <span className="dm-summary-label text-[11px] sm:text-xs text-slate-500 font-medium block whitespace-nowrap">
                   총 예산
                 </span>
-                <p className="text-xs sm:text-lg font-bold text-slate-900 mt-1 truncate">
+                <p className="dm-summary-value dm-amount text-xs sm:text-lg font-bold text-slate-900 mt-1 truncate">
                   {totalBudgetAmount.toLocaleString()}원
                 </p>
               </div>
 
-              <div className="bg-slate-50 border border-slate-200/80 p-2.5 sm:p-3.5 rounded-xl text-center">
-                <span className="text-[11px] sm:text-xs text-slate-500 font-medium block whitespace-nowrap">
+              <div className="dm-summary-expense bg-slate-50 border border-slate-200/80 p-2.5 sm:p-3.5 rounded-xl text-center">
+                <span className="dm-summary-label text-[11px] sm:text-xs text-slate-500 font-medium block whitespace-nowrap">
                   실제 지출
                 </span>
-                <p className="text-xs sm:text-lg font-bold text-rose-600 mt-1 truncate">
+                <p className="dm-summary-value dm-amount text-xs sm:text-lg font-bold text-rose-600 mt-1 truncate">
                   {totalExpenseAmount.toLocaleString()}원
                 </p>
               </div>
 
               <div
-                className={`p-2.5 sm:p-3.5 rounded-xl text-center border ${
+                className={`${
+                  totalRemainingAmount < 0 ? 'dm-summary-expense' : 'dm-summary-income'
+                } p-2.5 sm:p-3.5 rounded-xl text-center border ${
                   totalRemainingAmount < 0
                     ? 'bg-rose-50 border-rose-200 text-rose-700'
                     : 'bg-emerald-50 border-emerald-200 text-emerald-800'
                 }`}
               >
-                <span className="text-[11px] sm:text-xs font-medium block whitespace-nowrap">
+                <span className="dm-summary-label text-[11px] sm:text-xs font-medium block whitespace-nowrap">
                   {totalRemainingAmount < 0 ? '예산 초과' : '남은 돈'}
                 </span>
-                <p className="text-xs sm:text-lg font-bold mt-1 truncate">
+                <p className="dm-summary-value dm-amount text-xs sm:text-lg font-bold mt-1 truncate">
                   {totalRemainingAmount.toLocaleString()}원
                 </p>
               </div>
@@ -735,11 +755,19 @@ export default function BudgetManagement({
               {/* 범례 표시 */}
               <div className="flex items-center gap-4 text-xs font-semibold">
                 <span className="flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded-xs bg-blue-500 inline-block shrink-0" />
+                  <span
+                    className={`w-3 h-3 rounded-xs inline-block shrink-0 ${
+                      isDarkTheme ? 'bg-[#7fa8e8]' : 'bg-blue-500'
+                    }`}
+                  />
                   <span className="text-slate-600">설정 예산</span>
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded-xs bg-rose-500 inline-block shrink-0" />
+                  <span
+                    className={`w-3 h-3 rounded-xs inline-block shrink-0 ${
+                      isDarkTheme ? 'bg-[#ef8a8a]' : 'bg-rose-500'
+                    }`}
+                  />
                   <span className="text-slate-600">실제 지출</span>
                 </span>
               </div>
@@ -752,11 +780,11 @@ export default function BudgetManagement({
                   data={budgetVsExpenseChartData}
                   margin={{ top: 10, right: 10, left: -15, bottom: 25 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDarkTheme ? '#2c3138' : '#F1F5F9'} />
                   <XAxis
                     dataKey="major"
                     tickLine={false}
-                    axisLine={{ stroke: '#E2E8F0' }}
+                    axisLine={{ stroke: isDarkTheme ? '#2c3138' : '#E2E8F0' }}
                     tick={{ fontSize: 11, fill: '#64748B' }}
                     interval={0}
                     angle={-20}
@@ -774,14 +802,16 @@ export default function BudgetManagement({
                   <Bar
                     dataKey="budget"
                     name="설정 예산"
-                    fill="#3B82F6"
+                    fill={isDarkTheme ? '#7fa8e8' : '#3B82F6'}
+                    fillOpacity={isDarkTheme ? 0.85 : 1}
                     radius={[4, 4, 0, 0]}
                     maxBarSize={28}
                   />
                   <Bar
                     dataKey="expense"
                     name="실제 지출"
-                    fill="#F43F5E"
+                    fill={isDarkTheme ? '#ef8a8a' : '#F43F5E'}
+                    fillOpacity={isDarkTheme ? 0.85 : 1}
                     radius={[4, 4, 0, 0]}
                     maxBarSize={28}
                   />
@@ -885,12 +915,20 @@ export default function BudgetManagement({
                 </p>
               </div>
               <div className="flex items-center gap-3 text-xs font-semibold self-start sm:self-auto">
-                <span className="flex items-center gap-1.5 text-blue-600 whitespace-nowrap">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-blue-500 inline-block shrink-0" />
+                <span className="dm-saving-text flex items-center gap-1.5 text-blue-600 whitespace-nowrap">
+                  <span
+                    className={`w-2.5 h-2.5 rounded-sm inline-block shrink-0 ${
+                      isDarkTheme ? 'bg-[#7fa8e8]' : 'bg-blue-500'
+                    }`}
+                  />
                   남은돈 (절약)
                 </span>
-                <span className="flex items-center gap-1.5 text-red-500 whitespace-nowrap">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-red-500 inline-block shrink-0" />
+                <span className="dm-expense-text flex items-center gap-1.5 text-red-500 whitespace-nowrap">
+                  <span
+                    className={`w-2.5 h-2.5 rounded-sm inline-block shrink-0 ${
+                      isDarkTheme ? 'bg-[#ef8a8a]' : 'bg-red-500'
+                    }`}
+                  />
                   예산초과
                 </span>
               </div>
@@ -899,7 +937,7 @@ export default function BudgetManagement({
             <div className="h-56 sm:h-64 w-full pt-2">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={yearlyReviewChartData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDarkTheme ? '#2c3138' : '#E2E8F0'} />
                   <XAxis dataKey="month" stroke="#64748B" fontSize={10} tickLine={false} />
                   <YAxis
                     stroke="#64748B"
@@ -909,12 +947,21 @@ export default function BudgetManagement({
                   />
                   {/* 초슬림 미니멀 툴팁 적용 */}
                   <Tooltip content={<BudgetReviewCompactTooltip />} />
-                  <ReferenceLine y={0} stroke="#94A3B8" />
+                  <ReferenceLine y={0} stroke={isDarkTheme ? '#2c3138' : '#94A3B8'} />
                   <Bar dataKey="net" radius={[4, 4, 0, 0]}>
                     {yearlyReviewChartData.map((entry, index) => (
                       <Cell
                         key={`cell-${index}`}
-                        fill={entry.net >= 0 ? '#3B82F6' : '#EF4444'}
+                        fill={
+                          entry.net >= 0
+                            ? isDarkTheme
+                              ? '#7fa8e8'
+                              : '#3B82F6'
+                            : isDarkTheme
+                            ? '#ef8a8a'
+                            : '#EF4444'
+                        }
+                        fillOpacity={isDarkTheme ? 0.85 : 1}
                       />
                     ))}
                   </Bar>

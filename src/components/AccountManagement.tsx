@@ -368,14 +368,14 @@ export default function AccountManagement({
   return (
     <div className="space-y-6">
       {/* 1. 상단 총 순자산 현황 배너 (은행 계좌 + 현금만 계산) */}
-      <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-slate-800 rounded-2xl p-6 sm:p-8 text-white shadow-lg shadow-blue-200">
+      <div className="dm-hero-banner bg-gradient-to-r from-blue-600 via-indigo-600 to-slate-800 rounded-2xl p-6 sm:p-8 text-white shadow-lg shadow-blue-200">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-blue-200 text-sm font-semibold mb-1">
               <Coins className="w-5 h-5 text-amber-300" />
               <span>내 보유 순자산 총액 (은행 계좌 + 현금)</span>
             </div>
-            <div className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+            <div className="dm-amount text-3xl sm:text-4xl font-extrabold tracking-tight">
               {totalAssetBalance.toLocaleString()}원
             </div>
             <p className="text-xs text-blue-200 mt-2">
@@ -405,8 +405,8 @@ export default function AccountManagement({
             }}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer ${
               viewTab === 'ASSETS'
-                ? 'bg-white text-blue-600 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'dm-tab-active bg-white text-blue-600 shadow-xs'
+                : 'dm-tab-inactive text-slate-600 hover:text-slate-900'
             }`}
           >
             <Landmark className="w-4 h-4" />
@@ -420,8 +420,8 @@ export default function AccountManagement({
             }}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer ${
               viewTab === 'CARDS'
-                ? 'bg-white text-purple-600 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'dm-tab-active bg-white text-purple-600 shadow-xs'
+                : 'dm-tab-inactive text-slate-600 hover:text-slate-900'
             }`}
           >
             <CreditCard className="w-4 h-4" />
@@ -638,7 +638,7 @@ export default function AccountManagement({
                       <div className="pt-2 border-t border-slate-100 space-y-1">
                         <div className="flex items-baseline justify-between">
                           <span className="text-xs text-slate-500">현재 잔액 (자동 계산)</span>
-                          <span className="text-xl font-extrabold text-blue-700">
+                          <span className="dm-amount dm-saving-text text-xl font-extrabold text-blue-700">
                             {Number(pm.balance || 0).toLocaleString()}원
                           </span>
                         </div>
